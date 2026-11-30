@@ -1,0 +1,2 @@
+"use client";
+export function ConversationPrompts({scenarioId}:{scenarioId:string}){void scenarioId;return <div className="border-t border-chwe-line bg-[#f8f6f0] px-4 py-3 text-xs leading-relaxed text-[#555]">You are the consulting medical toxicologist. Dana is the treating emergency physician. Direct the consultation in your own words; the simulation should respond only to the questions you ask. End the consultation before generating your assessment.</div>}
