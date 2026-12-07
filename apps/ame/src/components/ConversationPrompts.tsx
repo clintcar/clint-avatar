@@ -26,7 +26,7 @@ const SCENARIO_PROMPTS: Record<string, string[]> = {
   ],
 };
 export function ConversationPrompts({ scenarioId }: { scenarioId: string }) {
-  const prompts = SCENARIO_PROMPTS[scenarioId] ?? [];
+  const prompts = SCENARIO_PROMPTS[scenarioId] ?? (scenarioId.startsWith('faculty-forum-') ? ['How do you think things have been going?', 'Can we discuss a specific concern?', 'What could you try differently next time?', 'Can you summarize the next step we agreed on?'] : []);
   if (!prompts.length) return null;
   return (
     <details className="group border-t border-ame-line bg-white text-ame-ink">
