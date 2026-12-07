@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
+import { FACULTY_FORUM_ALL } from "../../lib/facultyForumAvatars";
+const ALL_AVATARS = [...PUBHEALTH_AVATARS, ...FACULTY_FORUM_ALL];
 import { API_KEY, API_URL, LANGUAGE } from "../secrets";
 
 export async function POST(request: Request) {
@@ -8,7 +10,7 @@ export async function POST(request: Request) {
   let session_id = "";
   try {
     const body = await request.json().catch(() => ({}));
-    const scenario = PUBHEALTH_AVATARS.find(
+    const scenario = ALL_AVATARS.find(
       (entry) => entry.id === body.scenario_id,
     );
     if (
