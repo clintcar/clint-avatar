@@ -1,0 +1,5 @@
+export type PubHealthAvatarConfig = { id: string; title: string; name: string; kicker: string; intro: string; avatarId: string; contextId: string; previewImage: string; };
+export const PUBHEALTH_AVATARS: PubHealthAvatarConfig[] = [
+ { id: "dana-1", title:"Dana Ralph 1 — Foundational Consultation", name:"Dana 1: Ellie Parker", kicker:"Simulation 1 of 2", intro:"Complete the foundational medical toxicology telephone consultation. After ending the conversation, generate and download your evidence-based assessment.", avatarId:"server-configured", contextId:"server-configured", previewImage:"/api/avatar-preview?stage=dana-1" },
+ { id:"dana-2", title:"Dana Ralph 2 — Advanced Consultation", name:"Dana 2: Ravi Massengill", kicker:"Simulation 2 of 2", intro:"Complete the advanced consultation, review your transcript-supported assessment, and then complete the post-simulation survey.", avatarId:"server-configured", contextId:"server-configured", previewImage:"/api/avatar-preview?stage=dana-2" }
+];
