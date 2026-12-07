@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
+import { FACULTY_FORUM_ALL } from "../../lib/facultyForumAvatars";
+const ALL_AVATARS = [...PUBHEALTH_AVATARS, ...FACULTY_FORUM_ALL];
 import { getContextAssessment } from "../../lib/pubhealthContexts";
 
 export const maxDuration = 60;
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
       throw Error("Report exceeds the spoken-review limit.");
     const report = data.report;
     const spec = getContextAssessment(report?.scenarioId);
-    const scenario = PUBHEALTH_AVATARS.find((x) => x.id === report?.scenarioId);
+    const scenario = ALL_AVATARS.find((x) => x.id === report?.scenarioId);
     if (
       !spec ||
       !scenario ||
