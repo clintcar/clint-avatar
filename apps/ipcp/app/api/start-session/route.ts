@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
-import { SCENARIO_ID } from "../../lib/rubric";
-import { getWilliamsSessionConfig } from "../../lib/williams";
+import { getContextAssessment } from "../../lib/rubric";
+import { getClinicianSessionConfig } from "../../lib/williams";
 import { API_URL, LANGUAGE } from "../secrets";
 
 export async function POST(request: Request) {
@@ -10,10 +10,11 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
     if (request.headers.get("origin") !== new URL(request.url).origin ||
-        body.scenario_id !== SCENARIO_ID) {
-      return Response.json({ error: "Open the Dr. Williams handoff from this website." }, { status: 400 });
+        typeof body.scenario_id !== "string" || !getContextAssessment(body.scenario_id)) {
+      return Response.json({ error: "Open the IPCP handoff from this website." }, { status: 400 });
     }
-    const { avatarId, contextId, key } = await getWilliamsSessionConfig();
+    const scenarioId: string = body.scenario_id;
+    const { avatarId, contextId, key } = await getClinicianSessionConfig(scenarioId);
     const avatarPersona = { context_id: contextId, language: LANGUAGE };
 
     const res = await fetch(`${API_URL}/v1/sessions/token`, {
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     const payload = Buffer.from(
       JSON.stringify({
         sessionId: session_id,
-        scenarioId: SCENARIO_ID,
+        scenarioId,
         expires: Date.now() + 3 * 60 * 60 * 1000,
       }),
     ).toString("base64url");
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
       .update(payload)
       .digest("base64url");
     (await cookies()).set(
-      `ipcp_review_session_${SCENARIO_ID}`,
+      `ipcp_review_session_${scenarioId}`,
       payload + "." + signature,
       {
         httpOnly: true,

@@ -6,8 +6,8 @@ import {
 } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { assessmentInstructions, assessmentStatuses, getContextAssessment, SCENARIO_ID, type AssessmentStatus } from "../../lib/rubric";
-import { getWilliamsAvatarId } from "../../lib/williams";
+import { assessmentInstructions, assessmentStatuses, getContextAssessment, type AssessmentStatus } from "../../lib/rubric";
+import { getClinicianAvatarId } from "../../lib/williams";
 export const maxDuration = 60;
 const BASE = "https://api.liveavatar.com/v1";
 type Turn = {
@@ -264,7 +264,7 @@ function saved(t: Ticket, values: unknown, turns: Turn[]): Item[] {
   return results;
 }
 async function authorized(scenarioId: unknown) {
-  if (scenarioId !== SCENARIO_ID)
+  if (typeof scenarioId !== "string" || !getContextAssessment(scenarioId))
     throw Error("Choose a valid IPCP scenario for this assessment.");
   const jar = await cookies();
   const raw =
@@ -340,7 +340,7 @@ export async function POST(req: NextRequest) {
         );
       if (JSON.stringify(relevant).length > 45000)
         throw Error("This transcript exceeds the assessment size limit.");
-      const avatarId = await getWilliamsAvatarId();
+      const avatarId = await getClinicianAvatarId(current.scenarioId);
       const assessmentId = previous?.assessmentId ?? randomUUID();
       const instructions = `${assessmentInstructions}\n\nAUTHORITATIVE I-SBAR RUBRIC\n${JSON.stringify({ scenario: spec.avatarName, description: spec.roleSummary, categories: spec.categories })}`;
       const context = await live("/contexts", {

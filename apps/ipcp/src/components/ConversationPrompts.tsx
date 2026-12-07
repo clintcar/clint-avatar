@@ -7,7 +7,8 @@ const HANDOFF_PROMPTS = [
   "Let me repeat the plan back to make sure I have it right.",
 ];
 
-export function ConversationPrompts() {
+export function ConversationPrompts({ scenarioId }: {scenarioId?:string}) {
+  const prompts = scenarioId === "ariel-sbar" ? ["Hello, Ariel. This is [your name], the physician calling about Sal Rodriguez.","I’m calling with an update following his telehealth visit.",...HANDOFF_PROMPTS.slice(2)] : scenarioId === "sam-sbar" ? ["Hello, Sam. This is [your name], the registered nurse calling about Sal Rodriguez.","I’m calling with an update following his home reassessment.",...HANDOFF_PROMPTS.slice(2)] : HANDOFF_PROMPTS;
   return (
     <details className="group border-t border-chwe-line bg-white text-chwe-ink">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-chwe-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-chwe-blue [&::-webkit-details-marker]:hidden">
@@ -45,7 +46,7 @@ export function ConversationPrompts() {
           Try one of these conversation starters, or use your own words.
         </p>
         <ul className="space-y-2">
-          {HANDOFF_PROMPTS.map((prompt) => (
+          {prompts.map((prompt) => (
             <li
               key={prompt}
               className="rounded-[4px] border border-chwe-line bg-white px-3 py-2 text-sm leading-relaxed"

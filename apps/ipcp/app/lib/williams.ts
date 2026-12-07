@@ -47,3 +47,19 @@ export async function getWilliamsSessionConfig() {
   ]);
   return { avatarId, contextId, key };
 }
+
+const clinicianIds: Record<string, {avatarId:string;contextId:string}> = {
+ "ariel-sbar": {avatarId:"59bd47d1-3053-4e3d-903f-4108eb302d9a",contextId:"bd0da14c-74a9-4015-b530-ab94fb274758"},
+ "sam-sbar": {avatarId:"a4991f42-d211-4581-9631-639f7fe7c635",contextId:"0ccc18c9-e007-4173-b54c-bd46c8cab434"}
+};
+export async function getClinicianSessionConfig(scenarioId:string) {
+ if (scenarioId === "williams-sbar") return getWilliamsSessionConfig();
+ const config = clinicianIds[scenarioId];
+ const key = process.env.LIVEAVATAR_API_KEY;
+ if (!config || !key) throw Error("Invalid scenario or missing LiveAvatar API key.");
+ return {...config,key};
+}
+export async function getClinicianAvatarId(scenarioId:string) {
+ if (scenarioId === "williams-sbar") return getWilliamsAvatarId();
+ return (await getClinicianSessionConfig(scenarioId)).avatarId;
+}

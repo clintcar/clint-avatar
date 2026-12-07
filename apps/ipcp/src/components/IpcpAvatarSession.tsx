@@ -264,7 +264,7 @@ const IpcpAvatarSessionInner: React.FC<{
                       }
                     }}
                     className="flex-1 bg-white text-chwe-ink px-3 py-2 rounded-[3px] text-sm border border-chwe-line"
-                    aria-label="Message to Dr. Williams"
+                    aria-label="Message to the receiving clinician"
                     placeholder="Type a message..."
                   />
                   <Button className="!p-2 text-sm" onClick={handleSendMessage}>
@@ -275,7 +275,7 @@ const IpcpAvatarSessionInner: React.FC<{
             </>
           )}
         </div>
-        <ConversationPrompts />
+        <ConversationPrompts scenarioId={scenarioId} />
       </div>
       <ClinicalDashboard
         compact
@@ -415,8 +415,9 @@ export function IpcpAvatarSection({
               <div className="flex flex-col min-w-0 overflow-hidden rounded-[4px] border border-chwe-line bg-[#101416]">
                 <div className="relative w-full aspect-video overflow-hidden bg-[#101416]">
 
-                  <div className="relative z-10 flex h-full flex-col items-center justify-center gap-3 px-4">
-                    <p className="font-semibold text-white">DAWN Clinic · SBAR Handoff</p>
+                  {scenarioId !== "williams-sbar" && <img src={`/api/avatar-preview?scenario=${encodeURIComponent(scenarioId)}`} alt={name} className="absolute inset-0 h-full w-full object-contain" onError={event => { event.currentTarget.style.display = "none"; }} />}
+                  <div className="relative z-10 flex h-full flex-col items-center justify-end gap-3 px-4 pb-3">
+                    <p className="rounded bg-black/70 px-3 py-1 font-semibold text-white">DAWN Clinic · SBAR Handoff</p>
                     {error && <p role="alert" className="text-sm text-[#f4c7c4] text-center">{error}</p>}
                   </div>
                 </div>
@@ -428,7 +429,7 @@ export function IpcpAvatarSection({
                     {isStarting ? "Starting..." : "Start Conversation"}
                   </Button>
                 </div>
-                <ConversationPrompts />
+                <ConversationPrompts scenarioId={scenarioId} />
               </div>
             <TranscriptPanel
               key={attemptNumber}
