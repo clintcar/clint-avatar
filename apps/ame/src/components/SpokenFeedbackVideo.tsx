@@ -8,9 +8,11 @@ import { Button } from "./ui/Button";
 export function SpokenFeedbackVideo({
   report,
   onFinish,
+  voiceOnly = false,
 }: {
   report: VerifiedReport;
   onFinish: () => void;
+  voiceOnly?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null),
     sdkRef = useRef<LiveAvatarSession | null>(null);
@@ -148,7 +150,7 @@ export function SpokenFeedbackVideo({
           ref={video}
           autoPlay
           playsInline
-          className="w-full h-full object-contain"
+          className={voiceOnly ? "absolute w-px h-px opacity-0 pointer-events-none" : "w-full h-full object-contain"}
           onClick={() => {
             if (video.current) {
               video.current.muted = false;
@@ -156,6 +158,7 @@ export function SpokenFeedbackVideo({
             }
           }}
         />
+        {voiceOnly && <button type="button" className="absolute inset-0 text-white" onClick={() => { if (video.current) { video.current.muted = false; void video.current.play().catch(() => {}); } }}>Spoken feedback · Enable audio</button>}
         <div className="absolute top-3 left-3 bg-ame-charcoal/95 text-white text-xs px-3 py-1.5 rounded">
           Out of roleplay · Assessment mode
         </div>

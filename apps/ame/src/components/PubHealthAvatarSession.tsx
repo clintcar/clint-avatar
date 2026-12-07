@@ -27,8 +27,9 @@ const AMEAvatarSessionInner: React.FC<{
   onSessionEnded: (review?: boolean) => void;
   title: string;
   scenarioId: string;
+  voiceOnly?: boolean;
   onMessagesChange?: (messages: LiveAvatarSessionMessage[]) => void;
-}> = ({ onSessionEnded, title, scenarioId, onMessagesChange }) => {
+}> = ({ onSessionEnded, title, scenarioId, onMessagesChange, voiceOnly = false }) => {
   const [message, setMessage] = useState("");
   const [isVoiceChatMode, setIsVoiceChatMode] = useState(true);
   const [hasStarted, setHasStarted] = useState(false);
@@ -146,8 +147,9 @@ const AMEAvatarSessionInner: React.FC<{
                 autoPlay
                 playsInline
                 muted={false}
-                className="w-full h-full object-contain"
+                className={voiceOnly ? "absolute w-px h-px opacity-0 pointer-events-none" : "w-full h-full object-contain"}
               />
+              {voiceOnly && <div className="text-white text-center" role="status"><div className="text-4xl mb-3" aria-hidden="true">{isAvatarTalking ? '◉' : '◎'}</div>{isAvatarTalking ? 'Speaking' : 'Listening'}</div>}
               {isConnecting && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                   <LoadingIcon size={32} />
@@ -301,6 +303,7 @@ export const AMEAvatarSession: React.FC<{
   onSessionEnded: (review?: boolean) => void;
   title: string;
   scenarioId: string;
+  voiceOnly?: boolean;
   onMessagesChange?: (messages: LiveAvatarSessionMessage[]) => void;
 }> = ({
   sessionAccessToken,
@@ -308,6 +311,7 @@ export const AMEAvatarSession: React.FC<{
   title,
   scenarioId,
   onMessagesChange,
+  voiceOnly = false,
 }) => {
   return (
     <LiveAvatarContextProvider sessionAccessToken={sessionAccessToken}>
@@ -316,6 +320,7 @@ export const AMEAvatarSession: React.FC<{
         title={title}
         scenarioId={scenarioId}
         onMessagesChange={onMessagesChange}
+        voiceOnly={voiceOnly}
       />
     </LiveAvatarContextProvider>
   );
@@ -351,6 +356,7 @@ export function AMEAvatarSection({
   avatarId,
   contextId,
   previewImage,
+  voiceOnly = false,
 }: {
   scenarioId: string;
   title: string;
@@ -360,6 +366,7 @@ export function AMEAvatarSection({
   avatarId: string;
   contextId: string;
   previewImage: string;
+  voiceOnly?: boolean;
 }) {
   const [sessionToken, setSessionToken] = useState("");
   const [reviewTrigger, setReviewTrigger] = useState(0);
@@ -435,22 +442,21 @@ export function AMEAvatarSection({
             title={title}
             scenarioId={scenarioId}
             onMessagesChange={handleMessagesChange}
+            voiceOnly={voiceOnly}
           />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)] gap-4 p-[18px] bg-white items-start">
             {spokenRequested && spokenReport ? (
               <SpokenFeedbackVideo
                 report={spokenReport}
+                voiceOnly={voiceOnly}
                 onFinish={() => setSpokenRequested(false)}
               />
             ) : (
               <div className="flex flex-col min-w-0 overflow-hidden rounded-[4px] border border-ame-line bg-ame-black">
                 <div className="relative w-full aspect-video overflow-hidden bg-ame-black">
-                  <img
-                    src={previewImage}
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
+                  {!voiceOnly && <img src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+                  {voiceOnly && <div className="absolute inset-0 flex items-center justify-center text-white text-xl">Voice-only conversation</div>}
                   <div className="absolute inset-0 bg-black/35" />
                   <div className="relative z-10 flex h-full flex-col items-center justify-center gap-3 px-4">
                     {error && (
