@@ -1,9 +1,10 @@
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
+import { FACULTY_FORUM_AVATARS } from "../../lib/facultyForumAvatars";
 import { API_KEY, API_URL } from "../secrets";
 
 export async function GET(request: Request) {
   const avatarId = new URL(request.url).searchParams.get("avatar_id");
-  if (!PUBHEALTH_AVATARS.some((avatar) => avatar.avatarId === avatarId)) {
+  if (![...PUBHEALTH_AVATARS, ...FACULTY_FORUM_AVATARS].some((avatar) => avatar.avatarId === avatarId)) {
     return new Response("Unknown avatar", { status: 404 });
   }
 
