@@ -1,3 +1,4 @@
+import { FACULTY_FORUM_ALL } from "./facultyForumAvatars";
 export type ContextAssessmentCategory={id:string;title:string;lookFors:string[]};
 export type ContextClosingPrompt={id:string;prompt:string};
 export type ContextAssessmentSpec={scenarioId:string;avatarName:string;projectTitle:string;roleSummary:string;evaluatorVoice:string;categories:ContextAssessmentCategory[];closingPrompts:ContextClosingPrompt[]};
@@ -418,4 +419,15 @@ const specs:Record<string,ContextAssessmentSpec>=Object.fromEntries([
     }
   ]
 ]);
+for (const avatar of FACULTY_FORUM_ALL) {
+  specs[avatar.id] = {
+    scenarioId: avatar.id,
+    avatarName: avatar.name,
+    projectTitle: "Faculty Forum — Feedback Skills Practice — " + (avatar.id.endsWith("-voice-only") ? "Voice Only" : "Live Avatar"),
+    roleSummary: avatar.scenario,
+    evaluatorVoice: "a skilled faculty educator",
+    categories,
+    closingPrompts: [],
+  };
+}
 export function getContextAssessment(id:string):LoadedContextAssessment|undefined {const s=specs[id];return s?{...s,evaluatorPrompt:"Evaluate the faculty educator using only these nine AME feedback categories. Scores: 1 not done; 2 attempted but needs refinement; 3 successfully done. Only actual educator speech counts. Quote exact faculty statements. This is formative coaching."}:undefined;}
