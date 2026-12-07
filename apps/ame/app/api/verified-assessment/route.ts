@@ -7,6 +7,8 @@ import {
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
+import { FACULTY_FORUM_ALL } from "../../lib/facultyForumAvatars";
+const ALL_AVATARS = [...PUBHEALTH_AVATARS, ...FACULTY_FORUM_ALL];
 import { getContextAssessment } from "../../lib/pubhealthContexts";
 export const maxDuration = 60;
 const BASE = "https://api.liveavatar.com/v1";
@@ -273,7 +275,7 @@ function saved(t: Ticket, values: unknown, turns: Turn[]): Item[] {
 async function authorized(scenarioId: unknown) {
   if (
     typeof scenarioId !== "string" ||
-    !PUBHEALTH_AVATARS.some((a) => a.id === scenarioId)
+    !ALL_AVATARS.some((a) => a.id === scenarioId)
   )
     throw Error("Choose a valid AME feedback scenario for this assessment.");
   const jar = await cookies();
@@ -351,7 +353,7 @@ export async function POST(req: NextRequest) {
         );
       if (JSON.stringify(relevant).length > 45000)
         throw Error("This transcript exceeds the assessment size limit.");
-      const scenario = PUBHEALTH_AVATARS.find(
+      const scenario = ALL_AVATARS.find(
         (x) => x.id === current.scenarioId,
       )!;
       const assessmentId = previous?.assessmentId ?? randomUUID();
