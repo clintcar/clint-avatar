@@ -5,7 +5,7 @@ import { SCENARIO_ID } from "../../app/lib/rubric";
 import { IpcpAvatarSection } from "./IpcpAvatarSession";
 
 export function IpcpExperience() {
-  const [showPatient, setShowPatient] = useState(false);
+  const [showPatient, setShowPatient] = useState(true);
   const [handoffActive, setHandoffActive] = useState(false);
 
   return (
@@ -25,11 +25,11 @@ export function IpcpExperience() {
       </header>
       <div className="chwe-shell space-y-7 py-8 sm:py-10">
         <div className="flex flex-wrap gap-2" aria-label="Choose practice or patient reference">
-          <button type="button" onClick={() => setShowPatient(false)} aria-pressed={!showPatient} className="rounded border border-chwe-line px-4 py-2 text-sm font-bold aria-pressed:bg-[#171717] aria-pressed:text-white">
-            Dr. Williams · SBAR Handoff
-          </button>
           <button type="button" onClick={() => setShowPatient(true)} disabled={handoffActive} aria-pressed={showPatient} className="rounded border border-chwe-line px-4 py-2 text-sm font-bold aria-pressed:bg-[#171717] aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-55">
             Sal · Patient Reference
+          </button>
+          <button type="button" onClick={() => setShowPatient(false)} aria-pressed={!showPatient} className="rounded border border-chwe-line px-4 py-2 text-sm font-bold aria-pressed:bg-[#171717] aria-pressed:text-white">
+            Dr. Williams · SBAR Handoff
           </button>
         </div>
         <div hidden={showPatient}>
