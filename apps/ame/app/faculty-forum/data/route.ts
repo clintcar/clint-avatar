@@ -55,7 +55,7 @@ async function collect(s:Session,assessmentFiles:Awaited<ReturnType<typeof listI
   return {s,detail,tr,reports:reports.filter(Boolean),errors};
 }
 export async function GET(req:NextRequest){
-  if(!dataEnabled())return plain("Faculty Forum data export is not enabled. Configure FACULTY_FORUM_DATA_PASSWORD (at least 20 characters) in Vercel.",503);
+  if(!dataEnabled())return plain("Faculty Forum data export is not enabled. Configure FACULTY_FORUM_DATA_PASSWORD (at least 6 characters) in Vercel.",503);
   if(!authorized(req))return new Response("Administrator authentication required.",{status:401,headers:{...headers,"WWW-Authenticate":'Basic realm="Faculty Forum data", charset="UTF-8"',"Content-Type":"text/plain; charset=utf-8"}});
   const p=req.nextUrl.searchParams;
   if(p.get("download")!=="1")return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});

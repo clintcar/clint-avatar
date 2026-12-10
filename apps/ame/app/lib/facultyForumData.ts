@@ -11,7 +11,7 @@ const config = () => {
   if (!token || !storeId) throw Error("Private session index is not configured.");
   return { token, storeId };
 };
-export const dataEnabled = () => (process.env.FACULTY_FORUM_DATA_PASSWORD?.length ?? 0) >= 20;
+export const dataEnabled = () => (process.env.FACULTY_FORUM_DATA_PASSWORD?.length ?? 0) >= 6;
 function valid(scenarioId: string, sessionId: string) {
   if (!FACULTY_FORUM_ALL.some(a => a.id === scenarioId) || !UUID.test(sessionId)) throw Error("Invalid Faculty Forum session.");
 }
