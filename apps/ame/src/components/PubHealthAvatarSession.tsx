@@ -236,6 +236,7 @@ const AMEAvatarSessionInner: React.FC<{
           )}
           {isConnected && (
             <>
+              {!scenarioId.startsWith("faculty-forum-") && (
               <div className="flex flex-row gap-2 items-center">
                 <button
                   type="button"
@@ -272,7 +273,8 @@ const AMEAvatarSessionInner: React.FC<{
                   Text Chat
                 </button>
               </div>
-              {!isVoiceChatMode && (
+              )}
+              {!scenarioId.startsWith("faculty-forum-") && !isVoiceChatMode && (
                 <div className="flex flex-row gap-2 items-end w-full">
                   <input
                     type="text"
