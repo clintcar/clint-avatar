@@ -34,7 +34,12 @@ export async function recordForumSession(scenarioId: string, sessionId: string) 
   if (!dataEnabled()) return;
   valid(scenarioId, sessionId);
   const createdAt = new Date().toISOString();
-  await write(PREFIX + "sessions/" + createdAt.slice(0,10) + "/" + scenarioId + "/" + sessionId + ".json", { scenarioId, sessionId, createdAt });
+  const pathname = PREFIX + "sessions/" + createdAt.slice(0,10) + "/" + scenarioId + "/" + sessionId + ".json";
+  const value = { scenarioId, sessionId, createdAt };
+  // A repeated PUT uses the same pathname and cannot create duplicate records.
+  try { await write(pathname,value); }
+  catch { await write(pathname,value); }
+  console.info("Faculty Forum session index registered.");
 }
 export async function recordForumAssessment(scenarioId: string, sessionId: string, assessmentId: string, report: unknown) {
   if (!dataEnabled()) return;
