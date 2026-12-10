@@ -31,8 +31,7 @@ async function live(path:string) {
 type Turn={role:string;transcript:string;absolute_timestamp:number;relative_timestamp:number};
 async function getTranscript(id:string){
   const turns:Turn[]=[];let cursor:number|undefined;let active=false;
-  for(let i=0;
-    const usedNames=new Set([summary.name,transcripts.name,rubric.name,notes.name].map(n=>n.toLowerCase()));i<100;i++){
+  for(let i=0;i<100;i++){
     const page=await live("/sessions/"+id+"/transcript"+(cursor!==undefined?"?start_timestamp="+cursor:""));
     if(!Array.isArray(page.transcript_data))throw Error("Invalid transcript response.");
     active=!!page.session_active;
@@ -95,6 +94,7 @@ export async function GET(req:NextRequest){
     const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Participant names","Inferred from opening participant speech. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
     const details:Sheet[]=[];
     let i=0;
+    const usedNames=new Set([summary.name,transcripts.name,rubric.name,notes.name].map(n=>n.toLowerCase()));
     for(let offset=0;offset<sessions.length;offset+=10){
       const batch=await Promise.all(sessions.slice(offset,offset+10).map(s=>collect(s,assessments)));
       for(const c of batch){
