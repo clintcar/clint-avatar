@@ -13,7 +13,7 @@ import { ClinicalDashboard, TranscriptPanel } from "./ClinicalDashboard";
 import { ConversationPrompts } from "./ConversationPrompts";
 import { SpokenFeedbackVideo } from "./SpokenFeedbackVideo";
 import type { VerifiedReport } from "../lib/verifiedAssessment";
-import { LoadingIcon, FullscreenIcon, MicIcon, MicOffIcon } from "./ui/Icons";
+import { LoadingIcon, FullscreenIcon } from "./ui/Icons";
 import { LANGUAGE } from "../../app/api/secrets";
 import type { LiveAvatarSessionMessage } from "../liveavatar/types";
 
@@ -192,7 +192,9 @@ const AMEAvatarSessionInner: React.FC<{
                   </div>
                   {isVoiceChatMode && isActive && (
                     <Button
-                      className="!p-2 relative !text-white [&_svg]:!text-white [&_svg]:!stroke-white"
+                      className="!p-2 relative"
+                      aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+                      aria-pressed={isMuted}
                       disabled={isLoading}
                       onClick={() => {
                         if (isMuted) {
@@ -208,11 +210,20 @@ const AMEAvatarSessionInner: React.FC<{
                         }`}
                       />
                       {isLoading ? (
-                        <LoadingIcon className="animate-spin" size={18} />
-                      ) : isMuted ? (
-                        <MicOffIcon size={18} />
+                        <LoadingIcon className="animate-spin !text-[#CFB87C]" size={18} />
                       ) : (
-                        <MicIcon size={18} />
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CFB87C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          {isMuted ? (
+                            <>
+                              <path d="M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M9 5a3 3 0 0 1 6 0v4M5 10v2a7 7 0 0 0 12 4.9M19 12v-2M12 19v3M8 22h8" />
+                            </>
+                          ) : (
+                            <>
+                              <rect x="9" y="2" width="6" height="12" rx="3" />
+                              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+                            </>
+                          )}
+                        </svg>
                       )}
                     </Button>
                   )}
