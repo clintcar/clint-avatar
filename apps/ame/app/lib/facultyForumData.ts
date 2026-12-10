@@ -47,7 +47,17 @@ export async function recordForumAssessment(scenarioId: string, sessionId: strin
   if (!UUID.test(assessmentId)) throw Error("Invalid assessment ID.");
   await write(PREFIX + "assessments/" + scenarioId + "/" + sessionId + "/" + assessmentId + ".json", report);
 }
-type BlobItem = { pathname: string; url: string; uploadedAt: string };
+export async function recordForumTranscript(scenarioId:string,sessionId:string,record:unknown) {
+  if(!dataEnabled())throw Error("Faculty Forum archive is disabled.");
+  valid(scenarioId,sessionId);
+  await write(PREFIX+"transcripts/"+scenarioId+"/"+sessionId+".json",record);
+}
+export async function recordForumArchiveAttempt(scenarioId:string,sessionId:string) {
+  if(!dataEnabled())return;
+  valid(scenarioId,sessionId);
+  await write(PREFIX+"archive-attempts/"+scenarioId+"/"+sessionId+".json",{attemptedAt:new Date().toISOString()});
+}
+export type BlobItem = { pathname: string; url: string; uploadedAt: string };
 export async function listIndex(prefix: string) {
   const result: BlobItem[] = [];
   let cursor: string | undefined;
