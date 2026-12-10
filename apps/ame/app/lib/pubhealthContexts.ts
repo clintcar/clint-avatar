@@ -423,7 +423,7 @@ for (const avatar of FACULTY_FORUM_ALL) {
   specs[avatar.id] = {
     scenarioId: avatar.id,
     avatarName: avatar.name,
-    projectTitle: "Faculty Forum — Feedback Skills Practice — " + (avatar.id.endsWith("-voice-only") ? "Voice Only" : "Live Avatar"),
+    projectTitle: "Faculty Forum — Feedback Skills Practice — " + (avatar.id.endsWith("-voice-only") ? "VOI" : "Live Avatar"),
     roleSummary: avatar.scenario,
     evaluatorVoice: "a skilled faculty educator",
     categories,

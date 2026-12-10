@@ -157,7 +157,7 @@ const AMEAvatarSessionInner: React.FC<{
                 muted={false}
                 className={voiceOnly ? "absolute w-px h-px opacity-0 pointer-events-none" : "w-full h-full object-contain"}
               />
-              {voiceOnly && <div className="text-white text-center" role="status"><PhoneCallIcon active={isAvatarTalking}/><div className="text-xl font-semibold">Voice-only conversation</div><div className="mt-2 text-sm">{isConnecting ? "Connecting..." : isAvatarTalking ? "Speaking" : "Listening"}</div></div>}
+              {voiceOnly && <div className="text-white text-center" role="status"><PhoneCallIcon active={isAvatarTalking}/><div className="text-xl font-semibold">VOI conversation</div><div className="mt-2 text-sm">{isConnecting ? "Connecting..." : isAvatarTalking ? "Speaking" : "Listening"}</div></div>}
               {isConnecting && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                   <LoadingIcon size={32} />
@@ -477,7 +477,7 @@ export function AMEAvatarSection({
               <div className="flex flex-col min-w-0 overflow-hidden rounded-[4px] border border-ame-line bg-ame-black">
                 <div className="relative w-full aspect-video overflow-hidden bg-ame-black">
                   {!voiceOnly && <img src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-                  {voiceOnly && <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-xl"><PhoneCallIcon/><span>Voice-only conversation</span></div>}
+                  {voiceOnly && <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-xl"><PhoneCallIcon/><span>VOI conversation</span></div>}
                   <div className="absolute inset-0 bg-black/35" />
                   <div className="relative z-10 flex h-full flex-col items-center justify-center gap-3 px-4">
                     {error && (

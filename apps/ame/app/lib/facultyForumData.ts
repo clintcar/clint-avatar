@@ -75,5 +75,5 @@ export function parseSession(item: BlobItem) {
   if (!m || !UUID.test(m[3]!)) return null;
   const scenario = FACULTY_FORUM_ALL.find(a => a.id === m[2]);
   if (!scenario) return null;
-  return { date:m[1]!, scenario, sessionId:m[3]!, modality:scenario.id.endsWith("-voice-only") ? "Voice Only" : "Live Avatar" };
+  return { date:m[1]!, scenario, sessionId:m[3]!, modality:scenario.id.endsWith("-voice-only") ? "VOI" : "Live Avatar" };
 }
