@@ -192,7 +192,7 @@ const AMEAvatarSessionInner: React.FC<{
                   </div>
                   {isVoiceChatMode && isActive && (
                     <Button
-                      className="!p-2 relative"
+                      className="!p-2 relative !text-white [&_svg]:!text-white [&_svg]:!stroke-white"
                       disabled={isLoading}
                       onClick={() => {
                         if (isMuted) {

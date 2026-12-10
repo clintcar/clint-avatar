@@ -31,7 +31,8 @@ async function live(path:string) {
 type Turn={role:string;transcript:string;absolute_timestamp:number;relative_timestamp:number};
 async function getTranscript(id:string){
   const turns:Turn[]=[];let cursor:number|undefined;let active=false;
-  for(let i=0;i<100;i++){
+  for(let i=0;
+    const usedNames=new Set([summary.name,transcripts.name,rubric.name,notes.name].map(n=>n.toLowerCase()));i<100;i++){
     const page=await live("/sessions/"+id+"/transcript"+(cursor!==undefined?"?start_timestamp="+cursor:""));
     if(!Array.isArray(page.transcript_data))throw Error("Invalid transcript response.");
     active=!!page.session_active;
@@ -41,6 +42,27 @@ async function getTranscript(id:string){
     cursor=page.next_timestamp;
   }
   throw Error("Transcript pagination limit exceeded.");
+}
+function participantName(turns:Turn[]) {
+  for(const t of turns.filter(t=>["user","human"].includes(t.role)).slice(0,3)){
+    const m=/(?:\bmy name is\b|^\s*(?:(?:hi|hello|hey)[,.! ]+)?(?:i am|i['’]m|this is)\b)\s+([^,.!?;\n]+)/iu.exec(t.transcript);
+    if(!m)continue;
+    const words=m[1]!.trim().split(/\s+/);
+    const stop=/^(?:and|from|with|here|today|your|the|a|an|at|in|for|to|going|glad|happy|sorry|not|really|very|just|looking|meeting|thank|thanks|doing|fine|well|ready|concerned|interested|excited|worried|working|hoping|wondering)$/i;
+    const cut=words.findIndex(w=>stop.test(w));
+    const parts=cut<0?words:words.slice(0,cut);
+    if(parts.length>=2&&parts.length<=4&&parts.every(w=>/^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w)))return parts.join(" ");
+  }
+  return "";
+}
+function worksheetLabel(name:string,modality:string,used:Set<string>,seq:number){
+  const clean=name.replace(/[\[\]:*?\/\\]/g," ").replace(/^'+|'+$/g,"").trim()||"Unknown";
+  const mode=modality==="Voice Only"?"Voice":"Video";
+  for(let n=name?1:seq;;n++){
+    const suffix=" - "+mode+" "+String(n).padStart(2,"0");
+    const label=clean.slice(0,31-suffix.length).trimEnd()+suffix;
+    if(!used.has(label.toLowerCase())){used.add(label.toLowerCase());return label;}
+  }
 }
 type Session=NonNullable<ReturnType<typeof parseSession>>;
 function message(e:unknown){return e instanceof Error?e.message:"Unavailable";}
@@ -67,34 +89,38 @@ export async function GET(req:NextRequest){
     const sessions=index.map(parseSession).filter((s):s is Session=>s!==null).filter(s=>(!from||s.date>=from)&&(!to||s.date<=to)&&(mode==="all"||(mode==="voice")===(s.modality==="Voice Only"))&&(avatar==="all"||s.scenario.id===avatar||s.scenario.id===avatar+"-voice-only")).sort((a,b)=>a.date.localeCompare(b.date)||a.sessionId.localeCompare(b.sessionId));
     if(sessions.length>100)return plain("Your selection contains "+sessions.length+" sessions. Select a narrower date range (maximum 100 sessions per workbook).",413);
     const assessments=await listIndex("assessments/");
-    const summary:Sheet={name:"Summary",widths:[14,24,18,40,42,42,24,24,16,16,18,16,22,70],rows:[["Sheet","Avatar","Modality","Session ID","Avatar ID","Context ID","Created UTC","Updated UTC","Duration (API)","Credits","Transcript status","Turns","Assessment score","Notes"]]};
-    const transcripts:Sheet={name:"All Transcripts",widths:[40,24,18,14,23,23,90],rows:[["Session ID","Avatar","Modality","Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
-    const rubric:Sheet={name:"Assessments",widths:[40,24,18,24,34,12,22,65,65,65,65],rows:[["Session ID","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Evidence","Next step"]]};
-    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
+    const summary:Sheet={name:"Summary",widths:[31,26,24,18,40,42,42,24,24,16,16,18,16,22,70],rows:[["Sheet","Participant Name","Avatar","Modality","Session ID","Avatar ID","Context ID","Created UTC","Updated UTC","Duration (API)","Credits","Transcript status","Turns","Assessment score","Notes"]]};
+    const transcripts:Sheet={name:"All Transcripts",widths:[40,26,24,18,14,23,23,90],rows:[["Session ID","Participant Name","Avatar","Modality","Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
+    const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Evidence","Next step"]]};
+    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Participant names","Inferred from opening participant speech. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
     const details:Sheet[]=[];
     let i=0;
     for(let offset=0;offset<sessions.length;offset+=10){
       const batch=await Promise.all(sessions.slice(offset,offset+10).map(s=>collect(s,assessments)));
       for(const c of batch){
         const {s,detail,tr,reports,errors}=c;
-        const label="Session "+String(++i).padStart(3,"0");
+        const participant=participantName(tr?.turns??[]);
+        const label=worksheetLabel(participant,s.modality,usedNames,++i);
         const status=tr?(tr.active?"Active / incomplete":tr.turns.length?"Available":"Empty"):"Unavailable";
         const scores=reports.map(r=>r.totalScore===null||r.totalScore===undefined?"Partial":String(r.totalScore)+"/27").join("; ");
-        summary.rows.push([label,s.scenario.name,s.modality,s.sessionId,s.scenario.avatarId,s.scenario.contextId,detail?.created_at??s.date,detail?.updated_at,detail?.duration,detail?.credits_consumed,status,tr?.turns.length??0,scores||"Not generated",errors.join("; ")]);
-        const sheet:Sheet={name:label,widths:[24,28,24,95],rows:[["Field","Value"],["Avatar",s.scenario.name],["Modality",s.modality],["Session ID",s.sessionId],["Avatar ID",s.scenario.avatarId],["Context ID",s.scenario.contextId],["Created UTC",detail?.created_at??s.date],["Transcript status",status],["Assessment score",scores||"Not generated"],["Notes",errors.join("; ")],[],["Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
+        summary.rows.push([label,participant||"Unknown",s.scenario.name,s.modality,s.sessionId,s.scenario.avatarId,s.scenario.contextId,detail?.created_at??s.date,detail?.updated_at,detail?.duration,detail?.credits_consumed,status,tr?.turns.length??0,scores||"Not generated",errors.join("; ")]);
+        const sheet:Sheet={name:label,widths:[35,30,26,75,75,75,75],rows:[["Field","Value"],["Participant name (transcript-derived)",participant||"Unknown"],["Avatar",s.scenario.name],["Modality",s.modality],["Session ID",s.sessionId],["Avatar ID",s.scenario.avatarId],["Context ID",s.scenario.contextId],["Created UTC",detail?.created_at??s.date],["Transcript status",status],["Assessment score",scores||"Not generated"],["Notes",errors.join("; ")]]};
+        sheet.rows.push([],["FORMATIVE ASSESSMENT"]);
+        if(!reports.length)sheet.rows.push(["No assessment available"]);
+        for(const r of reports){
+          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Verified evidence","Next step"]);
+          for(const item of r.categories??[]){
+            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string})=>e.turnId+": "+e.quote).join("\n");
+            rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,a?.nextStep]);
+            sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,a?.nextStep]);
+          }
+        }
+        sheet.rows.push([],["FULL TRANSCRIPT"],["Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]);
         for(const t of tr?.turns??[]){
           const speaker=t.role==="user"?"Participant":t.role==="avatar"?"Avatar":t.role;
           // Preserve any unusually long turn in multiple cells/rows rather than truncate it.
           const chunks=t.transcript.match(/[\s\S]{1,30000}/g)??[""];
-          for(const chunk of chunks){sheet.rows.push([speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);transcripts.rows.push([s.sessionId,s.scenario.name,s.modality,speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);}
-        }
-        for(const r of reports){
-          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Criterion","Score","Status","Verified evidence"]);
-          for(const item of r.categories??[]){
-            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string})=>e.turnId+": "+e.quote).join("\n");
-            rubric.rows.push([s.sessionId,s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,a?.nextStep]);
-            sheet.rows.push([item.title,a?.score,a?.status,evidence]);
-          }
+          for(const chunk of chunks){sheet.rows.push([speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);transcripts.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);}
         }
         details.push(sheet);
       }
