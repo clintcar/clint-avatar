@@ -30,16 +30,16 @@ async function write(pathname: string, value: unknown) {
     headers: { "x-vercel-blob-access": "private", "x-content-type": "application/json", "x-add-random-suffix": "0", "x-allow-overwrite": "1", "x-cache-control-max-age": "60" }
   });
 }
-export async function recordForumSession(scenarioId: string, sessionId: string) {
+export async function recordForumSession(scenarioId: string, sessionId: string, createdAt = new Date().toISOString(), ended = false) {
   if (!dataEnabled()) return;
   valid(scenarioId, sessionId);
-  const createdAt = new Date().toISOString();
+  if (!Number.isFinite(Date.parse(createdAt))) throw Error("Invalid session timestamp.");
   const pathname = PREFIX + "sessions/" + createdAt.slice(0,10) + "/" + scenarioId + "/" + sessionId + ".json";
-  const value = { scenarioId, sessionId, createdAt };
+  const value = { scenarioId, sessionId, createdAt, ...(ended ? { endedAt: new Date().toISOString() } : {}) };
   // A repeated PUT uses the same pathname and cannot create duplicate records.
   try { await write(pathname,value); }
   catch { await write(pathname,value); }
-  console.info("Faculty Forum session index registered.");
+  console.info(ended ? "Faculty Forum session end index confirmed." : "Faculty Forum session index registered.");
 }
 export async function recordForumAssessment(scenarioId: string, sessionId: string, assessmentId: string, report: unknown) {
   if (!dataEnabled()) return;
@@ -75,5 +75,5 @@ export function parseSession(item: BlobItem) {
   if (!m || !UUID.test(m[3]!)) return null;
   const scenario = FACULTY_FORUM_ALL.find(a => a.id === m[2]);
   if (!scenario) return null;
-  return { date:m[1]!, scenario, sessionId:m[3]!, modality:scenario.id.endsWith("-voice-only") ? "VOI" : "Live Avatar" };
+  return { date:m[1]!, indexUpdatedAt:item.uploadedAt, scenario, sessionId:m[3]!, modality:scenario.id.endsWith("-voice-only") ? "VOI" : "Live Avatar" };
 }

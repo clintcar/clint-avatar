@@ -114,13 +114,13 @@ export async function GET(req:NextRequest){
   if(!dateValid(from)||!dateValid(to)||(from&&to&&from>to)||!["all","video","voice"].includes(mode)||(avatar!=="all"&&!FACULTY_FORUM_AVATARS.some(a=>a.id===avatar)))return plain("Invalid export filters.",400);
   try {
     const index=await listIndex("sessions/");
-    const sessions=index.map(parseSession).filter((s):s is Session=>s!==null).filter(s=>(!from||s.date>=from)&&(!to||s.date<=to)&&(mode==="all"||(mode==="voice")===(s.modality==="VOI"))&&(avatar==="all"||s.scenario.id===avatar||s.scenario.id===avatar+"-voice-only")).sort((a,b)=>a.date.localeCompare(b.date)||a.sessionId.localeCompare(b.sessionId));
+    const sessions=index.map(parseSession).filter((s):s is Session=>s!==null).filter(s=>(!from||s.date>=from)&&(!to||s.date<=to)&&(mode==="all"||(mode==="voice")===(s.modality==="VOI"))&&(avatar==="all"||s.scenario.id===avatar||s.scenario.id===avatar+"-voice-only")).sort((a,b)=>a.date.localeCompare(b.date)||String(a.indexUpdatedAt??"").localeCompare(String(b.indexUpdatedAt??""))||a.sessionId.localeCompare(b.sessionId));
     if(sessions.length>100)return plain("Your selection contains "+sessions.length+" sessions. Select a narrower date range (maximum 100 sessions per workbook).",413);
     const assessments=await listIndex("assessments/");
     const summary:Sheet={name:"Summary",widths:[31,26,24,18,40,42,42,24,24,16,16,18,16,22,70],rows:[["Sheet","Participant Name","Avatar","Modality","Session ID","Avatar ID","Context ID","Created UTC","Updated UTC","Duration (API)","Credits","Transcript status","Turns","Assessment score","Notes"]]};
     const transcripts:Sheet={name:"All Transcripts",widths:[40,26,24,18,14,23,23,90],rows:[["Session ID","Participant Name","Avatar","Modality","Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
-    const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Evidence","Next step"]]};
-    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Export version","4 — named sessions by default; optional unnamed session recovery"],["Participant names","Inferred from opening participant speech or a direct response to the avatar’s name question. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar,includeUnknown})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
+    const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]]};
+    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Export version","5 — named sessions, optional unnamed session recovery, separate improvement evidence"],["Participant names","Inferred from opening participant speech or a direct response to the avatar’s name question. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar,includeUnknown})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
     const details:Sheet[]=[];
     const omitted:{id:string;avatar:string;modality:string;date:string;status:string;reason:string}[]=[];
     let i=0;
@@ -138,15 +138,16 @@ export async function GET(req:NextRequest){
         const label=worksheetLabel(participant,s.modality,usedNames,++i);
         const scores=reports.map(r=>r.totalScore===null||r.totalScore===undefined?"Partial":String(r.totalScore)+"/27").join("; ");
         summary.rows.push([label,participant||"Unknown",s.scenario.name,s.modality,s.sessionId,s.scenario.avatarId,s.scenario.contextId,detail?.created_at??s.date,detail?.updated_at,detail?.duration,detail?.credits_consumed,status,tr?.turns.length??0,scores||"Not generated",errors.join("; ")]);
-        const sheet:Sheet={name:label,widths:[35,30,26,75,75,75,75],rows:[["Field","Value"],["Participant name (transcript-derived)",participant||"Unknown"],["Avatar",s.scenario.name],["Modality",s.modality],["Session ID",s.sessionId],["Avatar ID",s.scenario.avatarId],["Context ID",s.scenario.contextId],["Created UTC",detail?.created_at??s.date],["Transcript status",status],["Assessment score",scores||"Not generated"],["Notes",errors.join("; ")]]};
+        const sheet:Sheet={name:label,widths:[35,30,26,75,75,75,75,75],rows:[["Field","Value"],["Participant name (transcript-derived)",participant||"Unknown"],["Avatar",s.scenario.name],["Modality",s.modality],["Session ID",s.sessionId],["Avatar ID",s.scenario.avatarId],["Context ID",s.scenario.contextId],["Created UTC",detail?.created_at??s.date],["Transcript status",status],["Assessment score",scores||"Not generated"],["Notes",errors.join("; ")]]};
         sheet.rows.push([],["FORMATIVE ASSESSMENT"]);
         if(!reports.length)sheet.rows.push(["No assessment available"]);
         for(const r of reports){
-          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Verified evidence","Next step"]);
+          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]);
           for(const item of r.categories??[]){
             const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string})=>e.turnId+": "+e.quote).join("\n");
-            rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,a?.nextStep]);
-            sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,a?.nextStep]);
+            const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+(e.role==="avatar"?" [Avatar context]: ":" [Educator]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
+            rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
+            sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
           }
         }
         sheet.rows.push([],["FULL TRANSCRIPT"],["Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]);
@@ -159,7 +160,7 @@ export async function GET(req:NextRequest){
         details.push(sheet);
       }
     }
-    notes.rows.push(["Matching indexed sessions",sessions.length],["Included session worksheets",details.length],["Unnamed sessions omitted",omitted.length]);
+    notes.rows.push(["Session order","By UTC session date, then index update time (oldest first)."],["Matching indexed sessions",sessions.length],["Included session worksheets",details.length],["Unnamed sessions omitted",omitted.length]);
     if(omitted.length){
       notes.rows.push([],["Omitted session ID","Avatar","Modality","Created UTC","Transcript status","Reason"]);
       notes.widths=[42,45,22,26,24,70];
@@ -167,6 +168,6 @@ export async function GET(req:NextRequest){
     }
     const workbook=makeWorkbook([summary,transcripts,rubric,notes,...details]);
     if(workbook.length>4_000_000)return plain("Workbook exceeds the download size limit. Choose a narrower date range.",413);
-    return new Response(new Uint8Array(workbook),{headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="Faculty_Forum_v4_'+new Date().toISOString().slice(0,10)+'.xlsx"'}});
+    return new Response(new Uint8Array(workbook),{headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="Faculty_Forum_v5_'+new Date().toISOString().slice(0,10)+'.xlsx"'}});
   }catch(e){console.error("Faculty Forum export failed.");return plain("Export could not be completed. "+message(e),503);}
 }

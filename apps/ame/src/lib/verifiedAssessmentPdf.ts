@@ -1,4 +1,5 @@
 import type { VerifiedReport } from "./verifiedAssessment";
+import { FACULTY_FORUM_ALL } from "../../app/lib/facultyForumAvatars";
 
 const CHARCOAL = [34, 34, 34] as const,
   GOLD = [207, 184, 124] as const,
@@ -11,8 +12,33 @@ const clean = (s: string) =>
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, "-")
     .replace(/[^\x20-\x7e\n]/g, " ");
+async function reportPortrait(scenarioId:string) {
+  const avatar = FACULTY_FORUM_ALL.find(a=>a.id===scenarioId);
+  if(!avatar)return null;
+  let url = "";
+  try {
+    const response=await fetch(avatar.previewImage+"&format=image",{signal:AbortSignal.timeout(12000)});
+    if(!response.ok) return null;
+    url=URL.createObjectURL(await response.blob());
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(!image.naturalWidth||!image.naturalHeight)return null;
+    const scale=Math.min(1,700/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    const ctx=canvas.getContext("2d");
+    if(!ctx)return null;
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    return {jpeg:canvas.toDataURL("image/jpeg",0.88),width:canvas.width,height:canvas.height};
+  }catch{return null;}finally{if(url)URL.revokeObjectURL(url);}
+}
 export async function downloadVerifiedReport(report: VerifiedReport) {
   const { jsPDF } = await import("jspdf");
+  const isForum=report.scenarioId.startsWith("faculty-forum-");
+  const portrait=isForum?await reportPortrait(report.scenarioId):null;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 18,
     right = 192,
@@ -65,15 +91,23 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   color([255, 255, 255]);
   doc.text("CU ANSCHUTZ  |  ACADEMY OF MEDICAL EDUCATORS", left, 10.5);
   head("Conversation Assessment Report", 17);
-  txt(report.projectTitle, 11, 171, left, CHARCOAL);
-  txt("Scenario: " + report.avatarName, 10);
+  const portraitTop=y-3;
+  const headerWidth=portrait?122:171;
+  txt(report.projectTitle, 11, headerWidth, left, CHARCOAL);
+  txt("Scenario: " + report.avatarName, 10, headerWidth);
   txt(
     "Generated: " + new Date(report.generatedAt).toLocaleString(),
     8,
-    172,
+    headerWidth,
     left,
     MUTED,
   );
+  if(portrait){
+    const ratio=Math.min(43/portrait.width,34/portrait.height);
+    const w=portrait.width*ratio,h=portrait.height*ratio;
+    doc.addImage(portrait.jpeg,"JPEG",right-43+(43-w)/2,portraitTop+(34-h)/2,w,h);
+    y=Math.max(y,portraitTop+37);
+  } else if(isForum){txt("Avatar reference image unavailable.",8,171,left,MUTED);}
   fill(PALE);
   doc.roundedRect(left, y - 3, 174, 19, 2, 2, "F");
   doc.setFont("helvetica", "bold");
@@ -100,7 +134,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   y += 23;
   txt(
     report.complete
-      ? `AME score: ${report.totalScore}/27 — ${report.performanceBand}. Each criterion is scored 1 (not done), 2 (attempted), or 3 (successful). Evidence quotes are checked against educator speech.`
+      ? `AME score: ${report.totalScore}/27 — ${report.performanceBand}. Each criterion is scored 1 (not done), 2 (attempted), or 3 (successful). Positive evidence quotes are checked against educator speech; improvement evidence may also include contextual avatar remarks.`
       : "Partial assessment: overall score withheld until all nine AME categories are verified.",
     9,
     173,
@@ -153,7 +187,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     y += 5;
     txt(c.result.strength, 9.2, 166, left + 2);
     for (const e of c.result.evidence) {
-      const sourceLabel = e.role === "avatar" ? "Avatar response: " : "";
+      const sourceLabel = isForum ? e.turnId + (e.role === "avatar" ? " Avatar response: " : " Educator: ") : e.role === "avatar" ? "Avatar response: " : "";
       const quote = sourceLabel + '"' + e.quote + '"';
       const lines = doc.splitTextToSize(clean(quote), 154) as string[];
       const h = Math.max(13, lines.length * 4.4 + 9);
@@ -175,6 +209,15 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     doc.text("Opportunity for improvement", left + 2, y);
     y += 5;
     txt(c.result.improvement, 9.2, 167, left + 2);
+    if(isForum){
+      for(const e of c.result.improvementEvidence??[]){
+        const label=e.role==="avatar"?"Missed opportunity context (avatar)":"Evidence for improvement (educator)";
+        txt(label+" - "+e.turnId+': "'+e.quote+'"',9,166,left+3,MUTED);
+      }
+      if(c.result.score<3&&!c.result.improvementEvidence?.length){
+        txt(c.result.status==="insufficient_evidence"?"Insufficient evidence: no verified improvement excerpt was supplied.":"No verified improvement excerpt was supplied. See the omission or improvement explanation and the full transcript.",8.5,166,left+3,MUTED);
+      }
+    }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     color(CHARCOAL);

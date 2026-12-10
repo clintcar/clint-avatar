@@ -69,15 +69,17 @@ export async function POST(request: Request) {
 
     session_token = data.data.session_token;
     session_id = data.data.session_id;
+    const createdAt = new Date().toISOString();
     if (FACULTY_FORUM_ALL.some(a => a.id === scenario.id)) {
-      try { await recordForumSession(scenario.id, session_id); }
-      catch { console.error("Faculty Forum session index write failed."); }
+      try { await recordForumSession(scenario.id, session_id, createdAt); }
+      catch (e) { console.error("Faculty Forum session index write failed:", e instanceof Error ? e.message : "Unknown storage failure"); }
     }
     const secret = process.env.SESSION_SIGNING_SECRET || API_KEY;
     const payload = Buffer.from(
       JSON.stringify({
         sessionId: session_id,
         scenarioId: scenario.id,
+        createdAt,
         expires: Date.now() + 3 * 60 * 60 * 1000,
       }),
     ).toString("base64url");

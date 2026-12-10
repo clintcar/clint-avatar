@@ -323,6 +323,15 @@ export function TranscriptPanel({
                     <p>
                       <strong>Improvement:</strong> {finding.improvement}
                     </p>
+                    {(finding.improvementEvidence ?? []).map((e, j) => (
+                      <blockquote key={`gap-${e.turnId}-${j}`} className="border-l-[3px] border-[#a36a31] bg-ame-soft px-3 py-2">
+                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"} · {e.turnId}</span>
+                        “{e.quote}”
+                      </blockquote>
+                    ))}
+                    {scenarioId.startsWith("faculty-forum-") && finding.score < 3 && !finding.improvementEvidence?.length && (
+                      <p className="text-ame-muted">No verified improvement excerpt was supplied. See the explanation above and the full transcript.</p>
+                    )}
                     <p>
                       <strong>Next step:</strong> {finding.nextStep}
                     </p>

@@ -364,8 +364,8 @@ async function fetchSessionToken(config: SessionConfig) {
     throw new Error(error.error || "Failed to start session");
   }
 
-  const { session_token } = await res.json();
-  return session_token as string;
+  const { session_token, session_id } = await res.json();
+  return {token:session_token as string,sessionId:session_id as string};
 }
 
 export function AMEAvatarSection({
@@ -390,6 +390,7 @@ export function AMEAvatarSection({
   voiceOnly?: boolean;
 }) {
   const [sessionToken, setSessionToken] = useState("");
+  const activeSessionId = useRef<string>("");
   const [reviewTrigger, setReviewTrigger] = useState(0);
   const [spokenReport, setSpokenReport] = useState<VerifiedReport | null>(null);
   const [spokenRequested, setSpokenRequested] = useState(false);
@@ -410,8 +411,9 @@ export function AMEAvatarSection({
     setSpokenRequested(false);
     reviewRequested.current = false;
     try {
-      const token = await fetchSessionToken(config);
-      setSessionToken(token);
+      const result = await fetchSessionToken(config);
+      activeSessionId.current = result.sessionId;
+      setSessionToken(result.token);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -422,8 +424,18 @@ export function AMEAvatarSection({
   const handleSessionEnded = useCallback((review = false) => {
     // Ending a conversation never requests analysis automatically.
     void review;
+    const sessionId = activeSessionId.current;
+    activeSessionId.current = "";
     setSessionToken("");
-  }, []);
+    if (sessionId && scenarioId.startsWith("faculty-forum-")) {
+      void fetch("/api/faculty-forum-session-ended", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({scenarioId,sessionId}), keepalive:true
+      }).then(async res=>{
+        if(!res.ok)throw Error("Conversation collection could not be confirmed. Please notify the Faculty Forum administrator.");
+      }).catch(()=>setError("Conversation collection could not be confirmed. Please notify the Faculty Forum administrator."));
+    }
+  }, [scenarioId]);
 
   const handleReportReady = useCallback((report: VerifiedReport) => {
     setSpokenReport(report);
