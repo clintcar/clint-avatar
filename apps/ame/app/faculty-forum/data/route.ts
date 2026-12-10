@@ -43,14 +43,42 @@ async function getTranscript(id:string){
   throw Error("Transcript pagination limit exceeded.");
 }
 function participantName(turns:Turn[]) {
-  for(const t of turns.filter(t=>["user","human"].includes(t.role)).slice(0,3)){
-    const m=/(?:\bmy name is\b|^\s*(?:(?:hi|hello|hey)[,.! ]+)?(?:i am|i['’]m|this is)\b)\s+([^,.!?;\n]+)/iu.exec(t.transcript);
-    if(!m)continue;
-    const words=m[1]!.trim().split(/\s+/);
-    const stop=/^(?:and|from|with|here|today|your|the|a|an|at|in|for|to|going|glad|happy|sorry|not|really|very|just|looking|meeting|thank|thanks|doing|fine|well|ready|concerned|interested|excited|worried|working|hoping|wondering)$/i;
+  const stop=/^(?:and|from|with|here|today|your|the|a|an|at|in|for|to|going|glad|happy|sorry|not|really|very|just|looking|meeting|thank|thanks|doing|fine|well|ready|concerned|interested|excited|worried|working|hoping|wondering|can|could|would|will|please|my|you|we|this|that|is|was|have|want|need|prefer|rather|no|yes|sure|okay|ok|good|morning|afternoon|nice|meet|don't|don’t|decline|anonymous)$/i;
+  const parse=(raw:string,min:number,max:number)=>{
+    const words=raw.trim().replace(/^(?:sure|yes|okay|of course)[,.! ]+/i,"").split(/\s+/);
     const cut=words.findIndex(w=>stop.test(w));
     const parts=cut<0?words:words.slice(0,cut);
-    if(parts.length>=2&&parts.length<=4&&parts.every(w=>/^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w)))return parts.join(" ");
+    if(parts.length<min||parts.length>max||!parts.every(w=>/^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w)))return "";
+    return parts.join(" ");
+  };
+  let asked=false,firstName="",lastAsked=false,userTurns=0;
+  for(const t of turns){
+    const spoken=t.transcript.trim();
+    if(["avatar","assistant"].includes(t.role)){
+      if(/\b(?:full name|first and last name|first name and last name|what(?:'s| is) your name|tell me your name)\b/i.test(spoken)){asked=true;lastAsked=false;}
+      else if(/\b(?:last name|surname|family name)\b/i.test(spoken)&&firstName){lastAsked=true;}
+      continue;
+    }
+    if(!["user","human"].includes(t.role))continue;
+    if(++userTurns>5)break;
+    const explicit=/(?:\bmy name is\b|^\s*(?:(?:hi|hello|hey)[,.! ]+)?(?:i am|i['’]m|this is)\b)\s+([^,.!?;\n]+)/iu.exec(spoken);
+    if(explicit){
+      const name=parse(explicit[1]!,2,5);
+      if(name)return name;
+    }
+    if(lastAsked&&firstName){
+      const raw=spoken.replace(/^\s*(?:my last name is|my surname is|my family name is|it['’]s|it is)\s+/i,"").split(/[,.!?;\n]/)[0]??"";
+      const last=parse(raw,1,3);
+      if(last)return firstName+" "+last;
+      lastAsked=false;asked=false;
+    }
+    if(asked){
+      const raw=(explicit?.[1]??spoken).replace(/^\s*(?:sure|yes|okay|of course)[,.! ]+/i,"").split(/[,.!?;\n]/)[0]??"";
+      const name=parse(raw,2,5);
+      if(name)return name;
+      firstName=parse(raw,1,1);
+      asked=false;
+    }
   }
   return "";
 }
@@ -91,7 +119,7 @@ export async function GET(req:NextRequest){
     const summary:Sheet={name:"Summary",widths:[31,26,24,18,40,42,42,24,24,16,16,18,16,22,70],rows:[["Sheet","Participant Name","Avatar","Modality","Session ID","Avatar ID","Context ID","Created UTC","Updated UTC","Duration (API)","Credits","Transcript status","Turns","Assessment score","Notes"]]};
     const transcripts:Sheet={name:"All Transcripts",widths:[40,26,24,18,14,23,23,90],rows:[["Session ID","Participant Name","Avatar","Modality","Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
     const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Evidence","Next step"]]};
-    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Participant names","Inferred from opening participant speech. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
+    const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded."],["Export version","3 — participant names from introductions and responses to name questions"],["Participant names","Inferred from opening participant speech or a direct response to the avatar’s name question. Verify against transcript; names may be inaccurate."],["Source","LiveAvatar API; timestamps and duration are returned in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
     const details:Sheet[]=[];
     let i=0;
     const usedNames=new Set([summary.name,transcripts.name,rubric.name,notes.name].map(n=>n.toLowerCase()));
@@ -127,6 +155,6 @@ export async function GET(req:NextRequest){
     }
     const workbook=makeWorkbook([summary,transcripts,rubric,notes,...details]);
     if(workbook.length>4_000_000)return plain("Workbook exceeds the download size limit. Choose a narrower date range.",413);
-    return new Response(new Uint8Array(workbook),{headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="Faculty_Forum_'+new Date().toISOString().slice(0,10)+'.xlsx"'}});
+    return new Response(new Uint8Array(workbook),{headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="Faculty_Forum_v3_'+new Date().toISOString().slice(0,10)+'.xlsx"'}});
   }catch(e){console.error("Faculty Forum export failed.");return plain("Export could not be completed. "+message(e),503);}
 }
