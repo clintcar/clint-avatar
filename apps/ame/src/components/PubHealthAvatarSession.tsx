@@ -17,6 +17,14 @@ import { LoadingIcon, FullscreenIcon, MicIcon, MicOffIcon } from "./ui/Icons";
 import { LANGUAGE } from "../../app/api/secrets";
 import type { LiveAvatarSessionMessage } from "../liveavatar/types";
 
+function PhoneCallIcon({active = false}: {active?: boolean}) {
+  return (
+    <div className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-2 border-ame-gold bg-white/10 ${active ? "animate-pulse" : ""}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-10 w-10 text-white"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+    </div>
+  );
+}
+
 type SessionConfig = {
   scenarioId: string;
   avatarId: string;
@@ -149,7 +157,7 @@ const AMEAvatarSessionInner: React.FC<{
                 muted={false}
                 className={voiceOnly ? "absolute w-px h-px opacity-0 pointer-events-none" : "w-full h-full object-contain"}
               />
-              {voiceOnly && <div className="text-white text-center" role="status"><div className="text-4xl mb-3" aria-hidden="true">{isAvatarTalking ? '◉' : '◎'}</div>{isAvatarTalking ? 'Speaking' : 'Listening'}</div>}
+              {voiceOnly && <div className="text-white text-center" role="status"><PhoneCallIcon active={isAvatarTalking}/><div className="text-xl font-semibold">Voice-only conversation</div><div className="mt-2 text-sm">{isConnecting ? "Connecting..." : isAvatarTalking ? "Speaking" : "Listening"}</div></div>}
               {isConnecting && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                   <LoadingIcon size={32} />
@@ -456,7 +464,7 @@ export function AMEAvatarSection({
               <div className="flex flex-col min-w-0 overflow-hidden rounded-[4px] border border-ame-line bg-ame-black">
                 <div className="relative w-full aspect-video overflow-hidden bg-ame-black">
                   {!voiceOnly && <img src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover" />}
-                  {voiceOnly && <div className="absolute inset-0 flex items-center justify-center text-white text-xl">Voice-only conversation</div>}
+                  {voiceOnly && <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-xl"><PhoneCallIcon/><span>Voice-only conversation</span></div>}
                   <div className="absolute inset-0 bg-black/35" />
                   <div className="relative z-10 flex h-full flex-col items-center justify-center gap-3 px-4">
                     {error && (

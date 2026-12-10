@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
 import { FACULTY_FORUM_ALL } from "../../lib/facultyForumAvatars";
+import { recordForumAssessment } from "../../lib/facultyForumData";
 const ALL_AVATARS = [...PUBHEALTH_AVATARS, ...FACULTY_FORUM_ALL];
 import { getContextAssessment } from "../../lib/pubhealthContexts";
 export const maxDuration = 60;
@@ -431,7 +432,7 @@ export async function POST(req: NextRequest) {
         lookFors: c.lookFors,
         result: verified.find((v) => v.categoryId === c.id) ?? null,
       }));
-      return NextResponse.json({
+      const report = {
         scenarioId: spec.scenarioId,
         avatarName: spec.avatarName,
         projectTitle: spec.projectTitle,
@@ -447,7 +448,14 @@ export async function POST(req: NextRequest) {
           "Positive scores require quotations verified against actual faculty educator speech.",
           "Text transcripts cannot establish physical gestures or other nonverbal behavior. The report is formative, not a summative grade.",
         ],
-      });
+      };
+      if (FACULTY_FORUM_ALL.some(a => a.id === t.scenarioId)) {
+        try {
+          const { transcript: _transcript, ...withoutTranscript } = report;
+          await recordForumAssessment(t.scenarioId, t.sessionId, t.assessmentId, withoutTranscript);
+        } catch { console.error("Faculty Forum assessment archive failed."); }
+      }
+      return NextResponse.json(report);
     }
     throw Error("Unknown assessment action.");
   } catch (e) {

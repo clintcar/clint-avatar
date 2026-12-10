@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { PUBHEALTH_AVATARS } from "../../lib/pubhealthAvatars";
 import { FACULTY_FORUM_ALL } from "../../lib/facultyForumAvatars";
+import { recordForumSession } from "../../lib/facultyForumData";
 const ALL_AVATARS = [...PUBHEALTH_AVATARS, ...FACULTY_FORUM_ALL];
 import { API_KEY, API_URL, LANGUAGE } from "../secrets";
 
@@ -68,6 +69,10 @@ export async function POST(request: Request) {
 
     session_token = data.data.session_token;
     session_id = data.data.session_id;
+    if (FACULTY_FORUM_ALL.some(a => a.id === scenario.id)) {
+      try { await recordForumSession(scenario.id, session_id); }
+      catch { console.error("Faculty Forum session index write failed."); }
+    }
     const secret = process.env.SESSION_SIGNING_SECRET || API_KEY;
     const payload = Buffer.from(
       JSON.stringify({
