@@ -10,5 +10,10 @@
       "destination": "https://xr.cuanschutz.edu/sdm/",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/faculty-forum-data-export": false
+    }
+  }
 }

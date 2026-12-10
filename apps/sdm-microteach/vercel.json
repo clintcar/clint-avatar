@@ -3,5 +3,10 @@
   "outputDirectory": ".next",
   "devCommand": "pnpm run dev",
   "installCommand": "pnpm install --frozen-lockfile",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "git": {
+    "deploymentEnabled": {
+      "feature/faculty-forum-data-export": false
+    }
+  }
 }
