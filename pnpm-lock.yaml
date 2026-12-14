@@ -236,8 +236,8 @@ importers:
   apps/nurs-6286:
     dependencies:
       '@heygen/liveavatar-web-sdk':
-        specifier: '*'
-        version: 0.0.9(@types/dom-mediacapture-record@1.0.22)
+        specifier: 0.0.23
+        version: 0.0.23(@types/dom-mediacapture-record@1.0.22)
       autoprefixer:
         specifier: 10.4.19
         version: 10.4.19(postcss@8.4.38)
@@ -374,8 +374,8 @@ importers:
   apps/pubhealth:
     dependencies:
       '@heygen/liveavatar-web-sdk':
-        specifier: '*'
-        version: 0.0.9(@types/dom-mediacapture-record@1.0.22)
+        specifier: 0.0.23
+        version: 0.0.23(@types/dom-mediacapture-record@1.0.22)
       autoprefixer:
         specifier: 10.4.19
         version: 10.4.19(postcss@8.4.38)
@@ -469,8 +469,8 @@ importers:
   apps/sdm-mental-health:
     dependencies:
       '@heygen/liveavatar-web-sdk':
-        specifier: '*'
-        version: 0.0.9(@types/dom-mediacapture-record@1.0.22)
+        specifier: 0.0.23
+        version: 0.0.23(@types/dom-mediacapture-record@1.0.22)
       autoprefixer:
         specifier: 10.4.19
         version: 10.4.19(postcss@8.4.38)

@@ -344,7 +344,7 @@ export async function generateVerifiedAssessment(
       // Keep the assessment separate from the visible avatar. Never attach a video,
       // microphone or SpokenFeedbackVideo here.
       session = new sdk.LiveAvatarSession(ticket.token, {
-        voiceChat: false,
+        voiceChat: { autoStart: false },
         apiUrl: "https://api.liveavatar.com",
       });
       const started = session.start();
