@@ -194,9 +194,8 @@ export const LiveAvatarContextProvider = ({
   children,
   sessionAccessToken,
 }: LiveAvatarContextProviderProps) => {
-  // Default voice chat on
   const config = {
-    voiceChat: true,
+    voiceChat: { autoStart: true },
     apiUrl: API_URL,
   };
   const sessionRef = useRef<LiveAvatarSession>(

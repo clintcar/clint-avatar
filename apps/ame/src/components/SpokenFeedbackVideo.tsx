@@ -79,7 +79,7 @@ export function SpokenFeedbackVideo({
         const live = await import("@heygen/liveavatar-web-sdk");
         if (canceled) return;
         sdk = new live.LiveAvatarSession(data.token, {
-          voiceChat: false,
+          voiceChat: { autoStart: false },
           apiUrl: "https://api.liveavatar.com",
         });
         sdkRef.current = sdk;
