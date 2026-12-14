@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@heygen/liveavatar-web-sdk": "*",
+    "@heygen/liveavatar-web-sdk": "0.0.23",
     "jspdf": "^4.2.1",
     "next": "^15.5.7",
     "react": "^19.1.0",
