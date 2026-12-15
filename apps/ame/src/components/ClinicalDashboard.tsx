@@ -34,6 +34,7 @@ export function TranscriptPanel({
   reviewTrigger = 0,
   onReportReady,
   onSpokenRequested,
+  imported,
 }: {
   messages: LiveAvatarSessionMessage[];
   compact?: boolean;
@@ -43,6 +44,7 @@ export function TranscriptPanel({
   reviewTrigger?: number;
   onReportReady?: (report: VerifiedReport) => void;
   onSpokenRequested?: () => void;
+  imported?: {transcript:VerifiedReport["transcript"];authorization:string};
 }) {
   const spec = getContextAssessment(scenarioId);
   const [report, setReport] = useState<VerifiedReport | null>(null);
@@ -78,7 +80,7 @@ export function TranscriptPanel({
     return () => window.clearInterval(interval);
   }, [busy]);
 
-  const begin = useCallback(async () => {
+  const begin = useCallback(async (categoryIds?:string[]) => {
     if (live || busy || !messages.length) return;
     const controller = new AbortController();
     abort.current = controller;
@@ -98,6 +100,7 @@ export function TranscriptPanel({
         setProgress,
         (item) =>
           setItems((previous) => ({ ...previous, [item.categoryId]: item })),
+        imported?{...imported,categoryIds}:undefined,
       );
       if (result) {
         setReport(result);
@@ -115,11 +118,16 @@ export function TranscriptPanel({
       abort.current = null;
       setErrorVersion((v) => v + 1);
     }
-  }, [busy, live, messages, onReportReady, spec?.categories.length]);
+  }, [busy, live, messages, onReportReady, spec?.categories.length,imported]);
 
   // Review generation is manual. Ending a conversation must never trigger it.
   void reviewTrigger;
 
+  const downloadDiagnostics=()=>{
+    const data={source:"imported-transcript",scenarioId,generatedAt:new Date().toISOString(),turnCount:messages.length,verifiedCategories:Object.keys(attempt.current.verified),errors:attempt.current.errors,attempts:attempt.current.diagnostics??[],reviewError:error};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    const link=document.createElement("a");link.href=url;link.download="ame-assessment-diagnostics.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   const downloadTranscript = () => {
     const blob = new Blob([transcriptText(messages)], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
@@ -144,8 +152,7 @@ export function TranscriptPanel({
           </span>
         </div>
         <p className="text-xs text-ame-muted mt-1">
-          The transcript and the scenario rubric remain available throughout the
-          practice.
+          {imported ? "Imported conversation — the same assessment and evidence verification rules apply. Diagnostic results are not added to participant data." : "The transcript and the scenario rubric remain available throughout the practice."}
         </p>
       </header>
       <section
@@ -156,6 +163,7 @@ export function TranscriptPanel({
           <h4 className="text-xs font-bold uppercase tracking-wide text-ame-charcoal">
             Transcript
           </h4>
+          {!live&&!imported&&scenarioId.startsWith("faculty-forum-")&&(<a className="text-xs underline text-ame-charcoal" href={"/faculty-forum/replay?scenario="+encodeURIComponent(scenarioId)}>Import transcript (admin)</a>)}
           <Button
             onClick={downloadTranscript}
             disabled={!messages.length}
@@ -301,6 +309,7 @@ export function TranscriptPanel({
                         Assessment error: {attempt.current.errors[category.id]}
                       </p>
                     )}
+                    {imported&&!busy&&(<Button onClick={()=>void begin([category.id])} className="text-xs !px-2 !py-1 mt-2">{attempt.current.errors[category.id]?"Retry this category":"Assess this category"}</Button>)}
                   </div>
                 ) : (
                   <div className="mt-2 space-y-2 text-xs text-ame-ink">
@@ -342,7 +351,9 @@ export function TranscriptPanel({
           })}
         </div>
       </section>
+      {imported&&!!attempt.current.diagnostics?.length&&(<section className="px-4 py-3 border-t border-ame-line"><h4 className="text-sm font-bold mb-2">Assessment diagnostic history</h4><div className="max-h-72 overflow-y-auto space-y-1 text-xs">{attempt.current.diagnostics.map((d,i)=><p key={i} className={d.outcome==="error"?"text-[#a33a32]":"text-ame-ink"}>{spec?.categories.find(c=>c.id===d.categoryId)?.title??d.categoryId} — attempt {d.attempt}, {(d.elapsedMs/1000).toFixed(1)}s: {d.outcome==="verified"?"Verified":d.error}</p>)}</div></section>)}
       <footer className="px-4 py-3 flex flex-wrap gap-2 border-t border-ame-line bg-ame-soft">
+        {imported&&<Button onClick={downloadDiagnostics} disabled={busy||(!attempt.current.diagnostics?.length&&!error)} className="text-xs !px-3">Download diagnostics (JSON)</Button>}
         {!live &&
           messages.length > 0 &&
           !busy &&

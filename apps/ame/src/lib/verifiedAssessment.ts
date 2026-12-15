@@ -53,6 +53,7 @@ export type ReviewAttempt = {
   categoryIds: string[];
   verified: Record<string, { item: VerifiedCategory; receipt: string }>;
   errors: Record<string, string>;
+  diagnostics?: {categoryId:string;attempt:number;elapsedMs:number;outcome:"verified"|"error";error?:string}[];
 };
 export const createReviewAttempt = (): ReviewAttempt => ({
   categoryIds: [],
@@ -67,10 +68,10 @@ type SessionTicket = {
   categoryIds: string[];
 };
 
-async function request(body: object, signal: AbortSignal, timeout = 30000) {
+async function postRequest(body: object, signal: AbortSignal, timeout = 30000, authorization?:string) {
   const response = await fetch("/api/verified-assessment", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(authorization?{Authorization:authorization}:{}) },
     body: JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
   });
@@ -140,6 +141,7 @@ async function collect(
   categoryId: string,
   message: string,
   signal: AbortSignal,
+  request: typeof postRequest,
 ) {
   const { AgentEventsEnum, SessionEvent } = await import(
     "@heygen/liveavatar-web-sdk"
@@ -188,6 +190,7 @@ async function collect(
           .then((result) => {
             if (result.item && result.receipt)
               accept({ item: result.item, receipt: result.receipt });
+            else if(typeof result.diagnostic==="string")lastProblem=result.diagnostic;
           })
           .catch((e) => {
             lastProblem = e instanceof Error ? e.message : String(e);
@@ -295,7 +298,9 @@ export async function generateVerifiedAssessment(
   signal: AbortSignal,
   onProgress: (p: ReviewProgress) => void,
   onVerified: (item: VerifiedCategory) => void,
+  imported?: {transcript:VerifiedReport["transcript"];authorization:string;categoryIds?:string[]},
 ): Promise<VerifiedReport | null> {
+  const request:typeof postRequest=(body,signal,timeout)=>postRequest({...body,...(imported?{importedTurns:imported.transcript}:{})},signal,timeout,imported?.authorization);
   let ticket: SessionTicket | undefined;
   let session: LiveAvatarSession | undefined;
   const progress = (
@@ -343,7 +348,7 @@ export async function generateVerifiedAssessment(
     attempt.categoryIds = ticket.categoryIds;
     progress("preparing");
     const gapInstructions = attempt.scenarioId?.startsWith("faculty-forum-") ? " Also include improvementEvidence [{turnId,quote}]. For score 1 or 2, use exact educator excerpts showing shortcomings or avatar excerpts showing missed opportunities; explain their relevance in improvement. Positive evidence stays separate. If no relevant quote exists, return [] and explain the omission or insufficient evidence without inventing a quote." : "";
-    const pending = attempt.categoryIds.filter((id) => !attempt.verified[id]);
+    const pending = attempt.categoryIds.filter((id) => !attempt.verified[id]&&(!imported?.categoryIds||imported.categoryIds.includes(id)));
     if (pending.length) {
       const sdk = await import("@heygen/liveavatar-web-sdk");
       // Keep the assessment separate from the visible avatar. Never attach a video,
@@ -378,6 +383,7 @@ export async function generateVerifiedAssessment(
         });
         let problem: unknown;
         for (let pass = 0; pass < 2; pass++) {
+          const startedAt=Date.now();
           try {
             const correction =
               pass === 0
@@ -399,7 +405,9 @@ export async function generateVerifiedAssessment(
               categoryId,
               correction,
               signal,
+              request,
             );
+            if(imported)(attempt.diagnostics??=[]).push({categoryId,attempt:pass+1,elapsedMs:Date.now()-startedAt,outcome:"verified"});
             attempt.verified[categoryId] = verified;
             delete attempt.errors[categoryId];
             onVerified(verified.item);
@@ -408,6 +416,7 @@ export async function generateVerifiedAssessment(
           } catch (e) {
             if (signal.aborted) throw e;
             problem = e;
+            if(imported)(attempt.diagnostics??=[]).push({categoryId,attempt:pass+1,elapsedMs:Date.now()-startedAt,outcome:"error",error:e instanceof Error?e.message:String(e)});
             console.warn(
               "AME_ASSESSMENT_CATEGORY_ERROR",
               categoryId,
@@ -453,7 +462,7 @@ export async function generateVerifiedAssessment(
       try {
         await fetch("/api/verified-assessment", {
           method: "DELETE",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(imported?{Authorization:imported.authorization}:{}) },
           body: JSON.stringify({ ticket: ticket.ticket }),
           signal: AbortSignal.timeout(6000),
         });
