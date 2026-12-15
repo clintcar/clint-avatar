@@ -1,3 +1,4 @@
+import { cleanParticipantName } from "../../lib/assessmentParticipantName";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
 import { dataEnabled, listIndex, parseSession, readIndex } from "../../lib/facultyForumData";
@@ -103,7 +104,7 @@ export async function GET(req:NextRequest){
       const batch=await Promise.all(sessions.slice(offset,offset+10).map(s=>collect(s,assessments,archives,recoveries,archiveErrors)));
       for(const c of batch){
         const {s,detail,tr,archive,status,archiveStatus,reports,errors}=c;
-        const participant=archive?.participantName||participantName(tr?.turns??[]);
+        const participant=participantName(tr?.turns??[])||cleanParticipantName(archive?.participantName??"");
         const includeSheet=!!participant||includeUnknown;
         if(!includeSheet)omitted.push({id:s.sessionId,avatar:s.scenario.name,modality:s.modality,date:String(detail?.created_at??s.date),status,reason:errors.join("; ")||"No participant name recognized"});
         const label=includeSheet?worksheetLabel(participant,s.modality,usedNames,++i):"No individual worksheet";
