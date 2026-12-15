@@ -2,6 +2,7 @@ import type { VerifiedReport } from "./verifiedAssessment";
 import { FACULTY_FORUM_ALL } from "../../app/lib/facultyForumAvatars";
 import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
 import { timingFor, elapsedLabel } from "../../app/lib/assessmentTiming";
+import { groupAssessmentTurns,evidenceRangeLabel } from "../../app/lib/assessmentTranscript";
 
 const CHARCOAL = [34, 34, 34] as const,
   GOLD = [207, 184, 124] as const,
@@ -43,7 +44,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   const portrait=isForum?await reportPortrait(report.scenarioId):null;
   const participantLabel=report.participantName||assessmentParticipantName(report.transcript,report.avatarName)||"Participant";
   const timing=timingFor(report.transcript);
-  const turnTime=(id:string)=>elapsedLabel(timing.offsets[report.transcript.findIndex(t=>t.id===id)]??null);
+  const turnTime=(id:string,end?:string)=>{const a=elapsedLabel(timing.offsets[report.transcript.findIndex(t=>t.id===id)]??null);const b=end?elapsedLabel(timing.offsets[report.transcript.findIndex(t=>t.id===end)]??null):a;return a===b?a:a+"–"+b;};
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 18,
     right = 192,
@@ -194,7 +195,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     y += 5;
     txt(c.result.strength, 9.2, 166, left + 2);
     for (const e of c.result.evidence) {
-      const sourceLabel = isForum ? e.turnId + " ["+turnTime(e.turnId)+"] "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
+      const sourceLabel = isForum ? evidenceRangeLabel(e.turnId,e.endTurnId) + " ["+turnTime(e.turnId,e.endTurnId)+"] "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
       const quote = sourceLabel + '"' + e.quote + '"';
       const lines = doc.splitTextToSize(clean(quote), 154) as string[];
       const h = Math.max(13, lines.length * 4.4 + 9);
@@ -219,7 +220,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     if(isForum){
       for(const e of c.result.improvementEvidence??[]){
         const label=e.role==="avatar"?"Missed opportunity context ("+report.avatarName+")":"Evidence for improvement ("+participantLabel+")";
-        txt(label+" - "+e.turnId+" ["+turnTime(e.turnId)+']: "'+e.quote+'"',9,166,left+3,MUTED);
+        txt(label+" - "+evidenceRangeLabel(e.turnId,e.endTurnId)+" ["+turnTime(e.turnId,e.endTurnId)+']: "'+e.quote+'"',9,166,left+3,MUTED);
       }
       if(c.result.score<3&&!c.result.improvementEvidence?.length){
         txt(c.result.status==="insufficient_evidence"?"Insufficient evidence: no verified improvement excerpt was supplied.":"No verified improvement excerpt was supplied. See the omission or improvement explanation and the full transcript.",8.5,166,left+3,MUTED);
@@ -249,13 +250,14 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   page();
   head("Conversation transcript", 15);
   txt(
-    "The assessment evaluates participant wording. Timestamps show elapsed time from the first timed transcript entry, not exact speech duration or pauses.",
+    "The assessment evaluates participant wording. Adjacent same-speaker fragments are grouped without rewriting. Original turn IDs and elapsed timestamp ranges are preserved; these are not exact speech durations or pauses.",
     8.5,
     172,
     left,
     MUTED,
   );
-  for (const t of report.transcript) {
+  for (const t of groupAssessmentTurns(report.transcript)) {
+    const endId=t.sourceTurnIds[t.sourceTurnIds.length-1];
     const label = isForum?(t.role==="user"?participantLabel:report.avatarName):(t.role === "user" ? "EDUCATOR" : "SIMULATED LEARNER");
     const lines = doc.splitTextToSize(clean(t.text), 160) as string[];
     const h = lines.length * 4.3 + 11;
@@ -265,7 +267,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     color(CHARCOAL);
-    doc.text(clean(t.id + "  ["+turnTime(t.id)+"]  " + label), left + 5, y + 1);
+    doc.text(clean(evidenceRangeLabel(t.id,endId) + "  ["+turnTime(t.id,endId)+"]  " + label), left + 5, y + 1);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.8);
     color(INK);

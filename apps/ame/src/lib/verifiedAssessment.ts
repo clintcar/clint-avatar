@@ -2,9 +2,11 @@ import type { LiveAvatarSession } from "@heygen/liveavatar-web-sdk";
 import { ASSESSMENT_OUTPUT_CONTRACT, FORUM_IMPROVEMENT_CONTRACT } from "../../app/lib/assessmentOutputContract";
 import { assessmentNameInstruction } from "../../app/lib/assessmentParticipantName";
 import { timingFor, TIMING_ASSESSMENT_INSTRUCTION } from "../../app/lib/assessmentTiming";
+import { groupAssessmentTurns,transcriptGroupingInstruction } from "../../app/lib/assessmentTranscript";
 
 export type EvidenceQuote = {
   turnId: string;
+  endTurnId?: string;
   quote: string;
   role?: "user" | "avatar";
 };
@@ -362,6 +364,8 @@ export async function generateVerifiedAssessment(
     const gapInstructions = attempt.scenarioId?.startsWith("faculty-forum-") ? " "+FORUM_IMPROVEMENT_CONTRACT : "";
     const contract=" "+ASSESSMENT_OUTPUT_CONTRACT+gapInstructions+(ticket.avatarName?" "+assessmentNameInstruction(ticket.participantName??"",ticket.avatarName):"");
     const timing=timingFor(ticket.transcript);
+    const blocks=groupAssessmentTurns(ticket.transcript);
+    const offsets=new Map(ticket.transcript.map((t,i)=>[t.id,timing.offsets[i]??null]));
     const pending = attempt.categoryIds.filter((id) => !attempt.verified[id]&&(!imported?.categoryIds||imported.categoryIds.includes(id)));
     if (pending.length) {
       const sdk = await import("@heygen/liveavatar-web-sdk");
@@ -389,8 +393,11 @@ export async function generateVerifiedAssessment(
         delete attempt.errors[categoryId];
         progress("analyzing", categoryId);
         const timeCategory=categoryId==="appropriate-time";
-        const categoryContract=contract+(timeCategory?" "+TIMING_ASSESSMENT_INSTRUCTION:"");
-        const assessmentTranscript=timeCategory?ticket.transcript.map((t,i)=>({...t,elapsedSeconds:timing.offsets[i]==null?null:timing.offsets[i]!/1000})):ticket.transcript;
+        const categoryContract=contract+" "+transcriptGroupingInstruction+(timeCategory?" "+TIMING_ASSESSMENT_INSTRUCTION:"");
+        const assessmentTranscript=blocks.map(({segments,...b})=>{
+          const first=offsets.get(b.id),last=offsets.get(b.sourceTurnIds[b.sourceTurnIds.length-1]!);
+          return {...b,...(timeCategory?{elapsedSeconds:first==null?null:first/1000,lastElapsedSeconds:last==null?null:last/1000}: {})};
+        });
         const timingInput=timeCategory?{timingSummary:{timedTurns:timing.timedTurns,totalTurns:timing.totalTurns,ordered:timing.ordered,recordedSpanSeconds:timing.spanMs===null?null:timing.spanMs/1000,firstTurnTimed:timing.firstTurnTimed,lastTurnTimed:timing.lastTurnTimed,reference:"Elapsed from first timed transcript entry. Not session duration or speaking duration."}}:{};
         const message = JSON.stringify({
           instruction:

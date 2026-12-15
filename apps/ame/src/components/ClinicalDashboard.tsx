@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getContextAssessment } from "../../app/lib/pubhealthContexts";
 import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
 import { timingFor, elapsedLabel, timestampMs } from "../../app/lib/assessmentTiming";
+import { groupAssessmentTurns,evidenceRangeLabel } from "../../app/lib/assessmentTranscript";
 import { useChatHistory } from "../liveavatar/useChatHistory";
 import {
   MessageSender,
@@ -72,7 +73,8 @@ export function TranscriptPanel({
   const messageTiming=timingFor(messages);
   const evidenceTurns=report?.transcript??attempt.current.transcript??[];
   const evidenceTiming=timingFor(evidenceTurns);
-  const evidenceTime=(id:string)=>elapsedLabel(evidenceTiming.offsets[evidenceTurns.findIndex(t=>t.id===id)]??null);
+  const evidenceTime=(id:string,end?:string)=>{const a=elapsedLabel(evidenceTiming.offsets[evidenceTurns.findIndex(t=>t.id===id)]??null);const b=end?elapsedLabel(evidenceTiming.offsets[evidenceTurns.findIndex(t=>t.id===end)]??null):a;return a===b?a:a+"–"+b;};
+  const displayedBlocks=groupAssessmentTurns(messages.map((m,i)=>({id:"T"+(i+1),role:m.sender===MessageSender.USER?"user" as const:"avatar" as const,text:m.message,timestamp:m.timestamp})));
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -196,15 +198,15 @@ export function TranscriptPanel({
               Your conversation will appear here.
             </p>
           ) : (
-            messages.map((m, i) => (
+            displayedBlocks.map((m) => (
               <div
-                key={m.id || i}
-                className={`text-xs p-2 rounded ${m.sender === MessageSender.USER ? "bg-ame-mist" : "bg-white border border-ame-line"}`}
+                key={m.id}
+                className={`text-xs p-2 rounded ${m.role === "user" ? "bg-ame-mist" : "bg-white border border-ame-line"}`}
               >
                 <strong className="block text-ame-charcoal mb-1">
-                  <span className="tabular-nums text-ame-muted mr-2">{elapsedLabel(messageTiming.offsets[i]??null)}</span>{forum?(m.sender===MessageSender.USER?participantLabel:avatarName):(m.sender === MessageSender.USER ? "You" : "Avatar")}
+                  <span className="tabular-nums text-ame-muted mr-2">{(()=>{const a=elapsedLabel(messageTiming.offsets[Number(m.id.slice(1))-1]??null),b=elapsedLabel(messageTiming.offsets[Number(m.sourceTurnIds[m.sourceTurnIds.length-1]!.slice(1))-1]??null);return a===b?a:a+"–"+b;})()}</span>{forum?(m.role==="user"?participantLabel:avatarName):(m.role==="user"?"You":"Avatar")}
                 </strong>
-                <p className="whitespace-pre-wrap text-ame-ink">{m.message}</p>
+                <p className="whitespace-pre-wrap text-ame-ink">{m.text}</p>
               </div>
             ))
           )}
@@ -337,7 +339,7 @@ export function TranscriptPanel({
                         className="border-l-[3px] border-ame-gold bg-ame-soft px-3 py-2"
                       >
                         “{e.quote}”
-                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {e.turnId} · {evidenceTime(e.turnId)}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
+                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
                       </blockquote>
                     ))}
                     <p>
@@ -345,7 +347,7 @@ export function TranscriptPanel({
                     </p>
                     {(finding.improvementEvidence ?? []).map((e, j) => (
                       <blockquote key={`gap-${e.turnId}-${j}`} className="border-l-[3px] border-[#a36a31] bg-ame-soft px-3 py-2">
-                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {e.turnId} · {evidenceTime(e.turnId)}</span>
+                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>
                         “{e.quote}”
                       </blockquote>
                     ))}

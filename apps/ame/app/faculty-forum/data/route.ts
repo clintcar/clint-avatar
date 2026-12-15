@@ -115,8 +115,8 @@ export async function GET(req:NextRequest){
         for(const r of reports){
           sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]);
           for(const item of r.categories??[]){
-            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+" ["+(e.role==="avatar"?s.scenario.name:participant||"Participant")+"]: "+e.quote).join("\n");
-            const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+(e.role==="avatar"?" ["+s.scenario.name+" — context]: ":" ["+(participant||"Participant")+"]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
+            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;endTurnId?:string;quote:string;role?:string})=>e.turnId+(e.endTurnId&&e.endTurnId!==e.turnId?"–"+e.endTurnId:"")+" ["+(e.role==="avatar"?s.scenario.name:participant||"Participant")+"]: "+e.quote).join("\n");
+            const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;endTurnId?:string;quote:string;role?:string})=>e.turnId+(e.endTurnId&&e.endTurnId!==e.turnId?"–"+e.endTurnId:"")+(e.role==="avatar"?" ["+s.scenario.name+" — context]: ":" ["+(participant||"Participant")+"]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
             rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
             sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
           }
