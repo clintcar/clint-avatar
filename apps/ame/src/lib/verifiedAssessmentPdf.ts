@@ -1,5 +1,6 @@
 import type { VerifiedReport } from "./verifiedAssessment";
 import { FACULTY_FORUM_ALL } from "../../app/lib/facultyForumAvatars";
+import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
 
 const CHARCOAL = [34, 34, 34] as const,
   GOLD = [207, 184, 124] as const,
@@ -39,6 +40,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   const { jsPDF } = await import("jspdf");
   const isForum=report.scenarioId.startsWith("faculty-forum-");
   const portrait=isForum?await reportPortrait(report.scenarioId):null;
+  const participantLabel=report.participantName||assessmentParticipantName(report.transcript,report.avatarName)||"Participant";
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 18,
     right = 192,
@@ -94,7 +96,8 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   const portraitTop=y-3;
   const headerWidth=portrait?122:171;
   txt(report.projectTitle, 11, headerWidth, left, CHARCOAL);
-  txt("Scenario: " + report.avatarName, 10, headerWidth);
+  if(isForum)txt("Participant: "+participantLabel,10,headerWidth);
+  txt((isForum?"Avatar: ":"Scenario: ") + report.avatarName, 10, headerWidth);
   txt(
     "Generated: " + new Date(report.generatedAt).toLocaleString(),
     8,
@@ -187,7 +190,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     y += 5;
     txt(c.result.strength, 9.2, 166, left + 2);
     for (const e of c.result.evidence) {
-      const sourceLabel = isForum ? e.turnId + (e.role === "avatar" ? " Avatar response: " : " Educator: ") : e.role === "avatar" ? "Avatar response: " : "";
+      const sourceLabel = isForum ? e.turnId + " "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
       const quote = sourceLabel + '"' + e.quote + '"';
       const lines = doc.splitTextToSize(clean(quote), 154) as string[];
       const h = Math.max(13, lines.length * 4.4 + 9);
@@ -211,7 +214,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     txt(c.result.improvement, 9.2, 167, left + 2);
     if(isForum){
       for(const e of c.result.improvementEvidence??[]){
-        const label=e.role==="avatar"?"Missed opportunity context (avatar)":"Evidence for improvement (educator)";
+        const label=e.role==="avatar"?"Missed opportunity context ("+report.avatarName+")":"Evidence for improvement ("+participantLabel+")";
         txt(label+" - "+e.turnId+': "'+e.quote+'"',9,166,left+3,MUTED);
       }
       if(c.result.score<3&&!c.result.improvementEvidence?.length){
@@ -249,7 +252,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     MUTED,
   );
   for (const t of report.transcript) {
-    const label = t.role === "user" ? "EDUCATOR" : "SIMULATED LEARNER";
+    const label = isForum?(t.role==="user"?participantLabel:report.avatarName):(t.role === "user" ? "EDUCATOR" : "SIMULATED LEARNER");
     const lines = doc.splitTextToSize(clean(t.text), 160) as string[];
     const h = lines.length * 4.3 + 11;
     space(h + 4);

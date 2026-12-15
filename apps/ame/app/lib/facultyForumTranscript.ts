@@ -1,4 +1,6 @@
 import "server-only";
+import { participantName } from "./assessmentParticipantName";
+export { participantName } from "./assessmentParticipantName";
 import { listIndex, readIndex, recordForumTranscript, recordForumArchiveAttempt, type BlobItem } from "./facultyForumData";
 
 export type Turn={role:string;transcript:string;absolute_timestamp:number;relative_timestamp:number};
@@ -51,47 +53,6 @@ async function getTranscript(id:string,deadline:number,retry:boolean){
     cursor=page.next_timestamp;
   }
   throw Error("Transcript pagination limit exceeded.");
-}
-export function participantName(turns:Turn[]) {
-  const stop=/^(?:and|from|with|here|today|your|the|a|an|at|in|for|to|going|glad|happy|sorry|not|really|very|just|looking|meeting|thank|thanks|doing|fine|well|ready|concerned|interested|excited|worried|working|hoping|wondering|can|could|would|will|please|my|you|we|this|that|is|was|have|want|need|prefer|rather|no|yes|sure|okay|ok|good|morning|afternoon|nice|meet|don't|don’t|decline|anonymous)$/i;
-  const parse=(raw:string,min:number,max:number)=>{
-    const words=raw.trim().replace(/^(?:sure|yes|okay|of course)[,.! ]+/i,"").split(/\s+/);
-    const cut=words.findIndex(w=>stop.test(w));
-    const parts=cut<0?words:words.slice(0,cut);
-    if(parts.length<min||parts.length>max||!parts.every(w=>/^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w)))return "";
-    return parts.join(" ");
-  };
-  let asked=false,firstName="",lastAsked=false,userTurns=0;
-  for(const t of turns){
-    const spoken=t.transcript.trim();
-    if(["avatar","assistant"].includes(t.role)){
-      if(/\b(?:full name|first and last name|first name and last name|what(?:'s| is) your name|tell me your name)\b/i.test(spoken)){asked=true;lastAsked=false;}
-      else if(/\b(?:last name|surname|family name)\b/i.test(spoken)&&firstName){lastAsked=true;}
-      continue;
-    }
-    if(!["user","human"].includes(t.role))continue;
-    if(++userTurns>5)break;
-    const explicit=/(?:\bmy name is\b|^\s*(?:(?:hi|hello|hey)[,.! ]+)?(?:i am|i['’]m|this is)\b)\s+([^,.!?;\n]+)/iu.exec(spoken);
-    if(explicit){
-      const name=parse(explicit[1]!,2,5);
-      if(name)return name;
-      if(!firstName)firstName=parse(explicit[1]!,1,1);
-    }
-    if(lastAsked&&firstName){
-      const raw=spoken.replace(/^\s*(?:my last name is|my surname is|my family name is|it['’]s|it is)\s+/i,"").split(/[,.!?;\n]/)[0]??"";
-      const last=parse(raw,1,3);
-      if(last)return firstName+" "+last;
-      lastAsked=false;asked=false;
-    }
-    if(asked){
-      const raw=(explicit?.[1]??spoken).replace(/^\s*(?:sure|yes|okay|of course)[,.! ]+/i,"").split(/[,.!?;\n]/)[0]??"";
-      const name=parse(raw,2,5);
-      if(name)return name;
-      firstName=parse(raw,1,1)||firstName;
-      asked=false;
-    }
-  }
-  return firstName;
 }
 
 export const archivePath=(scenarioId:string,sessionId:string)=>"faculty-forum/transcripts/"+scenarioId+"/"+sessionId+".json";

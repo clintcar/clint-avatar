@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getContextAssessment } from "../../app/lib/pubhealthContexts";
+import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
 import { useChatHistory } from "../liveavatar/useChatHistory";
 import {
   MessageSender,
@@ -49,6 +50,9 @@ export function TranscriptPanel({
 }) {
   const spec = getContextAssessment(scenarioId);
   const [report, setReport] = useState<VerifiedReport | null>(imported?.checkpoint?.report??null);
+  const forum=scenarioId.startsWith("faculty-forum-");
+  const avatarName=spec?.avatarName??"Avatar";
+  const participantLabel=report?.participantName||assessmentParticipantName(messages.map(m=>({role:m.sender===MessageSender.USER?"user":"avatar",text:m.message})),avatarName)||"Participant";
   const [items, setItems] = useState<Record<string, VerifiedCategory>>(()=>Object.fromEntries(Object.entries(imported?.checkpoint?.attempt.verified??{}).map(([id,value])=>[id,value.item])));
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<ReviewProgress>({
@@ -192,7 +196,7 @@ export function TranscriptPanel({
                 className={`text-xs p-2 rounded ${m.sender === MessageSender.USER ? "bg-ame-mist" : "bg-white border border-ame-line"}`}
               >
                 <strong className="block text-ame-charcoal mb-1">
-                  {m.sender === MessageSender.USER ? "You" : "Avatar"}
+                  {forum?(m.sender===MessageSender.USER?participantLabel:avatarName):(m.sender === MessageSender.USER ? "You" : "Avatar")}
                 </strong>
                 <p className="whitespace-pre-wrap text-ame-ink">{m.message}</p>
               </div>
@@ -327,11 +331,7 @@ export function TranscriptPanel({
                         className="border-l-[3px] border-ame-gold bg-ame-soft px-3 py-2"
                       >
                         “{e.quote}”
-                        {e.role === "avatar" && (
-                          <span className="block text-ame-muted mt-1">
-                            Avatar response
-                          </span>
-                        )}
+                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {e.turnId}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
                       </blockquote>
                     ))}
                     <p>
@@ -339,7 +339,7 @@ export function TranscriptPanel({
                     </p>
                     {(finding.improvementEvidence ?? []).map((e, j) => (
                       <blockquote key={`gap-${e.turnId}-${j}`} className="border-l-[3px] border-[#a36a31] bg-ame-soft px-3 py-2">
-                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"} · {e.turnId}</span>
+                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {e.turnId}</span>
                         “{e.quote}”
                       </blockquote>
                     ))}
@@ -409,7 +409,7 @@ export function TranscriptPanel({
             {report.categories.filter((c) => c.result).length} of{" "}
             {report.categories.length} categories verified. Select Review
             Unfinished Categories to try only unresolved items. Missing
-            categories reflect a technical assessment problem, not learner
+            categories reflect a technical assessment problem, not participant
             performance.
           </p>
         )}

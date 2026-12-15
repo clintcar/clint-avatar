@@ -1,5 +1,6 @@
 import type { LiveAvatarSession } from "@heygen/liveavatar-web-sdk";
 import { ASSESSMENT_OUTPUT_CONTRACT, FORUM_IMPROVEMENT_CONTRACT } from "../../app/lib/assessmentOutputContract";
+import { assessmentNameInstruction } from "../../app/lib/assessmentParticipantName";
 
 export type EvidenceQuote = {
   turnId: string;
@@ -20,6 +21,7 @@ export type VerifiedCategory = {
 export type VerifiedReport = {
   scenarioId: string;
   avatarName: string;
+  participantName?: string;
   projectTitle: string;
   generatedAt: string;
   complete: boolean;
@@ -63,6 +65,8 @@ export const createReviewAttempt = (): ReviewAttempt => ({
   errors: {},
 });
 type SessionTicket = {
+  participantName?: string;
+  avatarName?: string;
   ticket: string;
   token: string;
   assessmentId: string;
@@ -355,7 +359,7 @@ export async function generateVerifiedAssessment(
     imported?.onCheckpoint?.();
     progress("preparing");
     const gapInstructions = attempt.scenarioId?.startsWith("faculty-forum-") ? " "+FORUM_IMPROVEMENT_CONTRACT : "";
-    const contract=" "+ASSESSMENT_OUTPUT_CONTRACT+gapInstructions;
+    const contract=" "+ASSESSMENT_OUTPUT_CONTRACT+gapInstructions+(ticket.avatarName?" "+assessmentNameInstruction(ticket.participantName??"",ticket.avatarName):"");
     const pending = attempt.categoryIds.filter((id) => !attempt.verified[id]&&(!imported?.categoryIds||imported.categoryIds.includes(id)));
     if (pending.length) {
       const sdk = await import("@heygen/liveavatar-web-sdk");

@@ -115,15 +115,15 @@ export async function GET(req:NextRequest){
         for(const r of reports){
           sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]);
           for(const item of r.categories??[]){
-            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string})=>e.turnId+": "+e.quote).join("\n");
-            const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+(e.role==="avatar"?" [Avatar context]: ":" [Educator]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
+            const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+" ["+(e.role==="avatar"?s.scenario.name:participant||"Participant")+"]: "+e.quote).join("\n");
+            const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;quote:string;role?:string})=>e.turnId+(e.role==="avatar"?" ["+s.scenario.name+" — context]: ":" ["+(participant||"Participant")+"]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
             rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
             sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
           }
         }
         sheet.rows.push([],["FULL TRANSCRIPT"],["Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]);
         for(const t of tr?.turns??[]){
-          const speaker=t.role==="user"?"Participant":t.role==="avatar"?"Avatar":t.role;
+          const speaker=["user","human"].includes(t.role)?participant||"Participant":["avatar","assistant"].includes(t.role)?s.scenario.name:t.role;
           // Preserve any unusually long turn in multiple cells/rows rather than truncate it.
           const chunks=t.transcript.match(/[\s\S]{1,30000}/g)??[""];
           for(const chunk of chunks){sheet.rows.push([speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);transcripts.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,speaker,t.relative_timestamp,t.absolute_timestamp,chunk]);}
