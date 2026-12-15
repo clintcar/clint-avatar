@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getContextAssessment } from "../../app/lib/pubhealthContexts";
 import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
+import { timingFor, elapsedLabel, timestampMs } from "../../app/lib/assessmentTiming";
 import { useChatHistory } from "../liveavatar/useChatHistory";
 import {
   MessageSender,
@@ -23,7 +24,7 @@ function transcriptText(messages: LiveAvatarSessionMessage[]) {
   return messages
     .map(
       (m) =>
-        `[${new Date(m.timestamp).toLocaleString()}] ${m.sender === MessageSender.USER ? "You" : "Avatar"}: ${m.message}`,
+        `${timestampMs(m.timestamp)===null?"":"["+new Date(timestampMs(m.timestamp)!).toISOString()+"] "}${m.sender === MessageSender.USER ? "You" : "Avatar"}: ${m.message}`,
     )
     .join("\n");
 }
@@ -68,6 +69,10 @@ export function TranscriptPanel({
   const reportRef=useRef<VerifiedReport|null>(report);
   const errorRef=useRef(error);
   const abort = useRef<AbortController | null>(null);
+  const messageTiming=timingFor(messages);
+  const evidenceTurns=report?.transcript??attempt.current.transcript??[];
+  const evidenceTiming=timingFor(evidenceTurns);
+  const evidenceTime=(id:string)=>elapsedLabel(evidenceTiming.offsets[evidenceTurns.findIndex(t=>t.id===id)]??null);
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -171,6 +176,7 @@ export function TranscriptPanel({
           <h4 className="text-xs font-bold uppercase tracking-wide text-ame-charcoal">
             Transcript
           </h4>
+          {messageTiming.spanMs!==null&&<span className="text-[10px] text-ame-muted">Recorded span {elapsedLabel(messageTiming.spanMs)}</span>}
           {!live&&!imported&&scenarioId.startsWith("faculty-forum-")&&(<a className="text-xs underline text-ame-charcoal" href={"/faculty-forum/replay?scenario="+encodeURIComponent(scenarioId)}>Import transcript (admin)</a>)}
           <Button
             onClick={downloadTranscript}
@@ -196,7 +202,7 @@ export function TranscriptPanel({
                 className={`text-xs p-2 rounded ${m.sender === MessageSender.USER ? "bg-ame-mist" : "bg-white border border-ame-line"}`}
               >
                 <strong className="block text-ame-charcoal mb-1">
-                  {forum?(m.sender===MessageSender.USER?participantLabel:avatarName):(m.sender === MessageSender.USER ? "You" : "Avatar")}
+                  <span className="tabular-nums text-ame-muted mr-2">{elapsedLabel(messageTiming.offsets[i]??null)}</span>{forum?(m.sender===MessageSender.USER?participantLabel:avatarName):(m.sender === MessageSender.USER ? "You" : "Avatar")}
                 </strong>
                 <p className="whitespace-pre-wrap text-ame-ink">{m.message}</p>
               </div>
@@ -331,7 +337,7 @@ export function TranscriptPanel({
                         className="border-l-[3px] border-ame-gold bg-ame-soft px-3 py-2"
                       >
                         “{e.quote}”
-                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {e.turnId}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
+                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {e.turnId} · {evidenceTime(e.turnId)}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
                       </blockquote>
                     ))}
                     <p>
@@ -339,7 +345,7 @@ export function TranscriptPanel({
                     </p>
                     {(finding.improvementEvidence ?? []).map((e, j) => (
                       <blockquote key={`gap-${e.turnId}-${j}`} className="border-l-[3px] border-[#a36a31] bg-ame-soft px-3 py-2">
-                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {e.turnId}</span>
+                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {e.turnId} · {evidenceTime(e.turnId)}</span>
                         “{e.quote}”
                       </blockquote>
                     ))}

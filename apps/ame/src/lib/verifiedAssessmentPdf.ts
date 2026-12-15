@@ -1,6 +1,7 @@
 import type { VerifiedReport } from "./verifiedAssessment";
 import { FACULTY_FORUM_ALL } from "../../app/lib/facultyForumAvatars";
 import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
+import { timingFor, elapsedLabel } from "../../app/lib/assessmentTiming";
 
 const CHARCOAL = [34, 34, 34] as const,
   GOLD = [207, 184, 124] as const,
@@ -41,6 +42,8 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   const isForum=report.scenarioId.startsWith("faculty-forum-");
   const portrait=isForum?await reportPortrait(report.scenarioId):null;
   const participantLabel=report.participantName||assessmentParticipantName(report.transcript,report.avatarName)||"Participant";
+  const timing=timingFor(report.transcript);
+  const turnTime=(id:string)=>elapsedLabel(timing.offsets[report.transcript.findIndex(t=>t.id===id)]??null);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 18,
     right = 192,
@@ -105,6 +108,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     left,
     MUTED,
   );
+  txt(timing.spanMs===null?"Recorded transcript span unavailable":"Recorded transcript span: "+elapsedLabel(timing.spanMs)+" ("+timing.timedTurns+"/"+timing.totalTurns+" timed turns)",8,headerWidth,left,MUTED);
   if(portrait){
     const ratio=Math.min(43/portrait.width,34/portrait.height);
     const w=portrait.width*ratio,h=portrait.height*ratio;
@@ -190,7 +194,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     y += 5;
     txt(c.result.strength, 9.2, 166, left + 2);
     for (const e of c.result.evidence) {
-      const sourceLabel = isForum ? e.turnId + " "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
+      const sourceLabel = isForum ? e.turnId + " ["+turnTime(e.turnId)+"] "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
       const quote = sourceLabel + '"' + e.quote + '"';
       const lines = doc.splitTextToSize(clean(quote), 154) as string[];
       const h = Math.max(13, lines.length * 4.4 + 9);
@@ -215,7 +219,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     if(isForum){
       for(const e of c.result.improvementEvidence??[]){
         const label=e.role==="avatar"?"Missed opportunity context ("+report.avatarName+")":"Evidence for improvement ("+participantLabel+")";
-        txt(label+" - "+e.turnId+': "'+e.quote+'"',9,166,left+3,MUTED);
+        txt(label+" - "+e.turnId+" ["+turnTime(e.turnId)+']: "'+e.quote+'"',9,166,left+3,MUTED);
       }
       if(c.result.score<3&&!c.result.improvementEvidence?.length){
         txt(c.result.status==="insufficient_evidence"?"Insufficient evidence: no verified improvement excerpt was supplied.":"No verified improvement excerpt was supplied. See the omission or improvement explanation and the full transcript.",8.5,166,left+3,MUTED);
@@ -245,7 +249,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   page();
   head("Conversation transcript", 15);
   txt(
-    "The assessment evaluates educator wording, not hypothetical or suggested responses.",
+    "The assessment evaluates participant wording. Timestamps show elapsed time from the first timed transcript entry, not exact speech duration or pauses.",
     8.5,
     172,
     left,
@@ -261,7 +265,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     color(CHARCOAL);
-    doc.text(t.id + "  " + label, left + 5, y + 1);
+    doc.text(clean(t.id + "  ["+turnTime(t.id)+"]  " + label), left + 5, y + 1);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.8);
     color(INK);
