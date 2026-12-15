@@ -351,9 +351,9 @@ export function TranscriptPanel({
           })}
         </div>
       </section>
-      {imported&&!!attempt.current.diagnostics?.length&&(<section className="px-4 py-3 border-t border-ame-line"><h4 className="text-sm font-bold mb-2">Assessment diagnostic history</h4><div className="max-h-72 overflow-y-auto space-y-1 text-xs">{attempt.current.diagnostics.map((d,i)=><p key={i} className={d.outcome==="error"?"text-[#a33a32]":"text-ame-ink"}>{spec?.categories.find(c=>c.id===d.categoryId)?.title??d.categoryId} — attempt {d.attempt}, {(d.elapsedMs/1000).toFixed(1)}s: {d.outcome==="verified"?"Verified":d.error}</p>)}</div></section>)}
+      {imported&&!!attempt.current.diagnostics?.length&&(<section className="px-4 py-3 border-t border-ame-line"><h4 className="text-sm font-bold mb-2">Assessment diagnostic history</h4><div className="max-h-72 overflow-y-auto space-y-1 text-xs">{attempt.current.diagnostics.map((d,i)=><div key={i} className={d.outcome==="error"?"text-[#a33a32]":"text-ame-ink"}><p>{spec?.categories.find(c=>c.id===d.categoryId)?.title??d.categoryId} — attempt {d.attempt}, {(d.elapsedMs/1000).toFixed(1)}s: {d.outcome==="verified"?"Verified":d.error}</p>{d.rejectedOutput&&<details className="mt-1 mb-2"><summary className="cursor-pointer underline">View rejected assessor response (private)</summary><pre className="whitespace-pre-wrap break-all bg-ame-soft p-2 text-ame-ink">{d.rejectedOutput}</pre></details>}</div>)}</div></section>)}
       <footer className="px-4 py-3 flex flex-wrap gap-2 border-t border-ame-line bg-ame-soft">
-        {imported&&<Button onClick={downloadDiagnostics} disabled={busy||(!attempt.current.diagnostics?.length&&!error)} className="text-xs !px-3">Download diagnostics (JSON)</Button>}
+        {imported&&<Button onClick={downloadDiagnostics} disabled={busy||(!attempt.current.diagnostics?.length&&!error)} className="text-xs !px-3">Download diagnostics (JSON)</Button>} {imported&&<p className="text-xs text-ame-muted w-full">Diagnostics may contain rejected model output and transcript excerpts. Handle as confidential educational data.</p>}
         {!live &&
           messages.length > 0 &&
           !busy &&
