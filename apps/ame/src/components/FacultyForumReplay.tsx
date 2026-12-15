@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import type {ReplayCheckpoint} from "../lib/verifiedAssessment";
 import {FACULTY_FORUM_ALL} from "../../app/lib/facultyForumAvatars";
+import {PUBHEALTH_AVATARS} from "../../app/lib/pubhealthAvatars";
+const ALL_REPLAY_AVATARS=[...FACULTY_FORUM_ALL,...PUBHEALTH_AVATARS];
 import {TranscriptPanel} from "./ClinicalDashboard";
 import {MessageSender} from "../liveavatar/types";
 import {parseImportedTranscript,type ImportedTurn} from "../lib/importedTranscript";
@@ -13,14 +15,14 @@ function readDraft():Draft|null{
   try{
     const raw=sessionStorage.getItem(STORAGE_KEY);if(!raw)return null;
     const d=JSON.parse(raw) as Draft;
-    if(d.version!==1||typeof d.runId!=="string"||typeof d.raw!=="string"||!FACULTY_FORUM_ALL.some(a=>a.id===d.scenarioId)||!Array.isArray(d.turns))return null;
+    if(d.version!==1||typeof d.runId!=="string"||typeof d.raw!=="string"||!ALL_REPLAY_AVATARS.some(a=>a.id===d.scenarioId)||!Array.isArray(d.turns))return null;
     const parsed=parseImportedTranscript(d.raw);
     if(JSON.stringify(parsed)!==JSON.stringify(d.turns))return null;
     return d;
   }catch{return null;}
 }
 export function FacultyForumReplay({initialScenario}:{initialScenario:string}){
-  const [scenario,setScenario]=useState(FACULTY_FORUM_ALL.some(a=>a.id===initialScenario)?initialScenario:"");
+  const [scenario,setScenario]=useState(ALL_REPLAY_AVATARS.some(a=>a.id===initialScenario)?initialScenario:"");
   const [password,setPassword]=useState("");
   const [loading,setLoading]=useState(false);
   const [raw,setRaw]=useState("");
@@ -77,13 +79,13 @@ export function FacultyForumReplay({initialScenario}:{initialScenario:string}){
   }
   return <div className="ame-shell py-9">
     <h2 className="text-[29px] font-bold mb-3">Import transcript — assessment testing</h2>
-    <p className="mb-3 text-sm">Replay an exported conversation against the original Faculty Forum rubric. The existing assessment engine and quote verification are used; no new roleplay or participant record is created. The silent assessor still uses LiveAvatar credits.</p>
+    <p className="mb-3 text-sm">Replay an exported conversation against the original AME Feedback Delivery rubric, for Faculty Forum or original AME scenarios. The existing assessment engine and quote verification are used; no new roleplay or participant record is created. The silent assessor still uses LiveAvatar credits.</p>
     <p className="mb-5 text-sm">Authorized administrator use only. Imported transcripts are sent to the assessment service when you run an assessment. Do not upload confidential patient information. Diagnostic results are not added to Excel or the private session archive.</p>
     {!loaded?<div className="max-w-3xl border border-ame-line rounded p-5 space-y-4">
       {restored&&<div className="border border-ame-line bg-ame-soft p-3 rounded text-sm"><strong>Previous replay recovered.</strong> Saved {new Date(restored.savedAt).toLocaleString()}. {Object.keys(restored.checkpoint?.attempt.verified??{}).length} categories verified. Enter your password and load the unchanged transcript to resume. <button type="button" className="underline ml-2" onClick={()=>{clearDraft();setRaw("");}}>Discard saved replay</button></div>}
       <label className="block font-bold text-sm">Original scenario and modality
         <select className="block border border-ame-line rounded p-2 w-full mt-1" value={scenario} onChange={e=>setScenario(e.target.value)}>
-          <option value="">Select scenario</option>{FACULTY_FORUM_ALL.map(a=><option key={a.id} value={a.id}>{a.name} — {a.id.endsWith("-voice-only")?"VOI":"Live Avatar"}</option>)}
+          <option value="">Select scenario</option>{ALL_REPLAY_AVATARS.map(a=><option key={a.id} value={a.id}>{a.name} — {a.id.startsWith("faculty-forum-")?(a.id.endsWith("-voice-only")?"Faculty Forum VOI":"Faculty Forum Live Avatar"):"Original AME"}</option>)}
         </select>
       </label>
       <label className="block font-bold text-sm">Import exported transcript (.txt)
@@ -100,7 +102,7 @@ export function FacultyForumReplay({initialScenario}:{initialScenario:string}){
       <Button disabled={loading} onClick={()=>void prepare()}>{loading?"Checking administrator access…":restored&&restored.raw===raw&&restored.scenarioId===scenario?"Resume saved assessment":"Load transcript for assessment"}</Button>
     </div>:<>
       <div className="border border-ame-line rounded p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm"><strong>{FACULTY_FORUM_ALL.find(a=>a.id===loaded.scenarioId)?.name}</strong> · {loaded.turns.length} turns loaded. {loaded.turns.some(t=>t.timestamp===0)?"Some or all timing information is missing.":"Export timestamps are interpreted using this browser's time zone."}</p>
+        <p className="text-sm"><strong>{ALL_REPLAY_AVATARS.find(a=>a.id===loaded.scenarioId)?.name}</strong> · {loaded.turns.length} turns loaded. {loaded.turns.some(t=>t.timestamp===0)?"Some or all timing information is missing.":"ISO timestamps preserve their original time zone; legacy local timestamps use this browser's time zone."}</p>
         <Button onClick={()=>{if(window.confirm("Discard this replay and its saved diagnostic results? Download diagnostics first if needed.")){clearDraft();setLoaded(null);setRaw("");setError("");}}}>Start a new replay</Button>
       </div>
       {storageMessage&&<p role="status" className="mb-3 text-xs text-ame-muted">{storageMessage}</p>}

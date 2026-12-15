@@ -94,7 +94,7 @@ export async function GET(req:NextRequest){
     }
     const summary:Sheet={name:"Summary",widths:[31,26,24,18,40,42,42,24,24,16,16,18,16,22,70,28],rows:[["Sheet","Participant Name","Avatar","Modality","Session ID","Avatar ID","Context ID","Created UTC","Updated UTC","Duration (API)","Credits","Transcript status","Turns","Assessment score","Notes","Archive status"]]};
     const transcripts:Sheet={name:"All Transcripts",widths:[40,26,24,18,14,23,23,90],rows:[["Session ID","Participant Name","Avatar","Modality","Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]]};
-    const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]]};
+    const rubric:Sheet={name:"Assessments",widths:[40,26,24,18,24,34,12,22,65,65,65,65,65,35,65],rows:[["Session ID","Participant Name","Avatar","Modality","Generated UTC","Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step","Rubric version","Rating anchor"]]};
     const notes:Sheet={name:"Export Notes",widths:[28,100],rows:[["Field","Details"],["Scope","Only sessions indexed by Faculty Forum roleplay token creation; other projects, spoken feedback and assessor sessions are excluded."],["Historical limitation","Sessions created before indexing was enabled are excluded. Historical transcripts are recovered in small batches; provider retention or API restrictions may prevent recovery."],["Export version","6 — private transcript archive, bounded historical recovery, all indexed sessions retained"],["Participant names","Inferred from opening participant speech or a direct response to the avatar’s name question. First name is used when only first name is recognized. Verify against transcript; names may be inaccurate."],["Source","Private stored provider transcripts or newly recovered LiveAvatar data; timestamps and duration are in provider units. No transcript is inferred."],["Filters",JSON.stringify({from,to,mode,avatar,includeUnknown,recoverId})],["Generated UTC",new Date().toISOString()],["Data handling","Contains confidential educational conversation data. Restrict access. Scores are formative AI feedback, not summative grades."]]};
     const details:Sheet[]=[];
     const omitted:{id:string;avatar:string;modality:string;date:string;status:string;reason:string}[]=[];
@@ -114,12 +114,12 @@ export async function GET(req:NextRequest){
         sheet.rows.push([],["FORMATIVE ASSESSMENT"]);
         if(!reports.length)sheet.rows.push(["No assessment available"]);
         for(const r of reports){
-          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step"]);
+          sheet.rows.push([],["Assessment generated",r.generatedAt],["Score",r.totalScore],["Performance band",r.performanceBand],["Complete",r.complete],["Rubric version",r.rubricVersion??"Earlier rubric"],["Criterion","Score","Status","Strength","Improvement","Positive evidence","Improvement evidence","Next step","Rating anchor"]);
           for(const item of r.categories??[]){
             const a=item.result;const evidence=(a?.evidence??[]).map((e:{turnId:string;endTurnId?:string;quote:string;role?:string})=>e.turnId+(e.endTurnId&&e.endTurnId!==e.turnId?"–"+e.endTurnId:"")+" ["+(e.role==="avatar"?s.scenario.name:participant||"Participant")+"]: "+e.quote).join("\n");
             const gap=(a?.improvementEvidence??[]).map((e:{turnId:string;endTurnId?:string;quote:string;role?:string})=>e.turnId+(e.endTurnId&&e.endTurnId!==e.turnId?"–"+e.endTurnId:"")+(e.role==="avatar"?" ["+s.scenario.name+" — context]: ":" ["+(participant||"Participant")+"]: ")+e.quote).join("\n")||(a&&a.score<3?"No verified improvement excerpt supplied.":"");
-            rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
-            sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep]);
+            rubric.rows.push([s.sessionId,participant||"Unknown",s.scenario.name,s.modality,r.generatedAt,item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep,r.rubricVersion??"Earlier rubric",a?item.ratingAnchors?.[a.score]:""]);
+            sheet.rows.push([item.title,a?.score,a?.status,a?.strength,a?.improvement,evidence,gap,a?.nextStep,a?item.ratingAnchors?.[a.score]:""]);
           }
         }
         sheet.rows.push([],["FULL TRANSCRIPT"],["Speaker","Relative timestamp (API)","Absolute timestamp (API)","Transcript"]);

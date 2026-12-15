@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getContextAssessment } from "../../app/lib/pubhealthContexts";
+import { AME_RUBRIC_VERSION } from "../../app/lib/ameRubric";
 import { assessmentParticipantName } from "../../app/lib/assessmentParticipantName";
 import { timingFor, elapsedLabel, timestampMs } from "../../app/lib/assessmentTiming";
 import { groupAssessmentTurns,evidenceRangeLabel } from "../../app/lib/assessmentTranscript";
@@ -52,7 +53,6 @@ export function TranscriptPanel({
 }) {
   const spec = getContextAssessment(scenarioId);
   const [report, setReport] = useState<VerifiedReport | null>(imported?.checkpoint?.report??null);
-  const forum=scenarioId.startsWith("faculty-forum-");
   const avatarName=spec?.avatarName??"Avatar";
   const participantLabel=report?.participantName||assessmentParticipantName(messages.map(m=>({role:m.sender===MessageSender.USER?"user":"avatar",text:m.message})),avatarName)||"Participant";
   const [items, setItems] = useState<Record<string, VerifiedCategory>>(()=>Object.fromEntries(Object.entries(imported?.checkpoint?.attempt.verified??{}).map(([id,value])=>[id,value.item])));
@@ -99,6 +99,7 @@ export function TranscriptPanel({
     const controller = new AbortController();
     abort.current = controller;
     setBusy(true);
+    if(attempt.current.rubricVersion!==AME_RUBRIC_VERSION){attempt.current={...createReviewAttempt(),scenarioId};setItems({});setReport(null);reportRef.current=null;categoryIds=undefined;}
     if(!imported){setReport(null);reportRef.current=null;}
     setError("");errorRef.current="";
     const checkpoint=()=>imported?.saveCheckpoint?.({attempt:attempt.current,report:reportRef.current,error:errorRef.current});
@@ -133,7 +134,7 @@ export function TranscriptPanel({
       abort.current = null;
       setErrorVersion((v) => v + 1);
     }
-  }, [busy, live, messages, onReportReady, spec?.categories.length,imported]);
+  }, [busy, live, messages, onReportReady, spec?.categories.length,imported,scenarioId]);
 
   // Review generation is manual. Ending a conversation must never trigger it.
   void reviewTrigger;
@@ -179,7 +180,7 @@ export function TranscriptPanel({
             Transcript
           </h4>
           {messageTiming.spanMs!==null&&<span className="text-[10px] text-ame-muted">Recorded span {elapsedLabel(messageTiming.spanMs)}</span>}
-          {!live&&!imported&&scenarioId.startsWith("faculty-forum-")&&(<a className="text-xs underline text-ame-charcoal" href={"/faculty-forum/replay?scenario="+encodeURIComponent(scenarioId)}>Import transcript (admin)</a>)}
+          {!live&&!imported&&(<a className="text-xs underline text-ame-charcoal" href={"/faculty-forum/replay?scenario="+encodeURIComponent(scenarioId)}>Import transcript (admin)</a>)}
           <Button
             onClick={downloadTranscript}
             disabled={!messages.length}
@@ -204,7 +205,7 @@ export function TranscriptPanel({
                 className={`text-xs p-2 rounded ${m.role === "user" ? "bg-ame-mist" : "bg-white border border-ame-line"}`}
               >
                 <strong className="block text-ame-charcoal mb-1">
-                  <span className="tabular-nums text-ame-muted mr-2">{(()=>{const a=elapsedLabel(messageTiming.offsets[Number(m.id.slice(1))-1]??null),b=elapsedLabel(messageTiming.offsets[Number(m.sourceTurnIds[m.sourceTurnIds.length-1]!.slice(1))-1]??null);return a===b?a:a+"–"+b;})()}</span>{forum?(m.role==="user"?participantLabel:avatarName):(m.role==="user"?"You":"Avatar")}
+                  <span className="tabular-nums text-ame-muted mr-2">{(()=>{const a=elapsedLabel(messageTiming.offsets[Number(m.id.slice(1))-1]??null),b=elapsedLabel(messageTiming.offsets[Number(m.sourceTurnIds[m.sourceTurnIds.length-1]!.slice(1))-1]??null);return a===b?a:a+"–"+b;})()}</span>{m.role==="user"?participantLabel:avatarName}
                 </strong>
                 <p className="whitespace-pre-wrap text-ame-ink">{m.text}</p>
               </div>
@@ -308,7 +309,7 @@ export function TranscriptPanel({
                   </h5>
                   <span className="text-[10px] font-bold uppercase text-ame-muted text-right shrink-0">
                     {finding
-                      ? `${finding.score}/3 — ${finding.status.replaceAll("_", " ")}`
+                      ? `${finding.score}/3${finding.status==="insufficient_evidence"?" — provisional":""}`
                       : attempt.current.errors[category.id]
                         ? "Review error"
                         : busy
@@ -316,10 +317,11 @@ export function TranscriptPanel({
                           : "Not reviewed"}
                   </span>
                 </div>
+                {(!finding||report?.rubricVersion===AME_RUBRIC_VERSION||attempt.current.rubricVersion===AME_RUBRIC_VERSION)&&<details className="text-xs mt-2 text-ame-muted" open={!finding}><summary className="cursor-pointer font-semibold">{finding?"Original rating anchor: "+category.ratingAnchors[finding.score]:"Original rating anchors"}</summary>{([1,2,3] as const).map(score=><p key={score} className={"mt-1 "+(finding?.score===score?"font-bold text-ame-ink":"")}>{score} — {category.ratingAnchors[score]}</p>)}</details>}
                 {!finding ? (
                   <div>
                     <p className="text-xs text-ame-muted mt-1">
-                      Look-fors: {category.lookFors.join(" · ")}
+                      1 — Not Done · 2 — Attempted but room for improvement · 3 — Successfully done
                     </p>
                     {attempt.current.errors[category.id] && (
                       <p className="text-xs text-[#a33a32] mt-1">
@@ -339,7 +341,7 @@ export function TranscriptPanel({
                         className="border-l-[3px] border-ame-gold bg-ame-soft px-3 py-2"
                       >
                         “{e.quote}”
-                        {forum?<span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>:e.role==="avatar"&&<span className="block text-ame-muted mt-1">Avatar response</span>}
+                        <span className="block text-ame-muted mt-1">{e.role==="avatar"?avatarName:participantLabel} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>
                       </blockquote>
                     ))}
                     <p>
@@ -347,11 +349,11 @@ export function TranscriptPanel({
                     </p>
                     {(finding.improvementEvidence ?? []).map((e, j) => (
                       <blockquote key={`gap-${e.turnId}-${j}`} className="border-l-[3px] border-[#a36a31] bg-ame-soft px-3 py-2">
-                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{forum?" — "+(e.role==="avatar"?avatarName:participantLabel):""} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>
+                        <span className="block font-semibold text-ame-muted mb-1">{e.role === "avatar" ? "Missed opportunity context" : "Evidence for improvement"}{" — "+(e.role==="avatar"?avatarName:participantLabel)} · {evidenceRangeLabel(e.turnId,e.endTurnId)} · {evidenceTime(e.turnId,e.endTurnId)}</span>
                         “{e.quote}”
                       </blockquote>
                     ))}
-                    {scenarioId.startsWith("faculty-forum-") && finding.score < 3 && !finding.improvementEvidence?.length && (
+                    {finding.score < 3 && !finding.improvementEvidence?.length && (
                       <p className="text-ame-muted">No verified improvement excerpt was supplied. See the explanation above and the full transcript.</p>
                     )}
                     <p>

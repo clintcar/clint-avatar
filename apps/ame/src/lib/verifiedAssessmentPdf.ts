@@ -100,8 +100,8 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   const portraitTop=y-3;
   const headerWidth=portrait?122:171;
   txt(report.projectTitle, 11, headerWidth, left, CHARCOAL);
-  if(isForum)txt("Participant: "+participantLabel,10,headerWidth);
-  txt((isForum?"Avatar: ":"Scenario: ") + report.avatarName, 10, headerWidth);
+  txt("Participant: "+participantLabel,10,headerWidth);
+  txt("Avatar: " + report.avatarName, 10, headerWidth);
   txt(
     "Generated: " + new Date(report.generatedAt).toLocaleString(),
     8,
@@ -142,7 +142,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   y += 23;
   txt(
     report.complete
-      ? `AME score: ${report.totalScore}/27 — ${report.performanceBand}. Each criterion is scored 1 (not done), 2 (attempted), or 3 (successful). Positive evidence quotes are checked against educator speech; improvement evidence may also include contextual avatar remarks.`
+      ? `AME score: ${report.totalScore}/27 — ${report.performanceBand}. Each criterion is scored 1 (Not Done), 2 (Attempted but room for improvement), or 3 (Successfully done). Ratings 2 and 3 require verified participant quotations.`
       : "Partial assessment: overall score withheld until all nine AME categories are verified.",
     9,
     173,
@@ -175,7 +175,10 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
       align: "right",
     });
     y += 12;
-    txt("Look-fors: " + c.lookFors.join("; "), 8, 169, left + 2, MUTED, 1.35);
+    if(c.ratingAnchors){
+      if(c.result)txt("Rating anchor "+c.result.score+": "+c.ratingAnchors[c.result.score]+(c.result.status==="insufficient_evidence"?" (provisional: insufficient evidence)":""),8.5,169,left+2,MUTED,1.35);
+      else for(const score of [1,2,3] as const)txt(score+" — "+c.ratingAnchors[score],8,169,left+2,MUTED,1.35);
+    }else txt("Look-fors: " + c.lookFors.join("; "), 8, 169, left + 2, MUTED, 1.35);
     if (!c.result) {
       txt(
         "Assessment unavailable. No evidence or conclusion has been assigned for this category.",
@@ -195,7 +198,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     y += 5;
     txt(c.result.strength, 9.2, 166, left + 2);
     for (const e of c.result.evidence) {
-      const sourceLabel = isForum ? evidenceRangeLabel(e.turnId,e.endTurnId) + " ["+turnTime(e.turnId,e.endTurnId)+"] "+(e.role === "avatar" ? report.avatarName : participantLabel)+": " : e.role === "avatar" ? "Avatar response: " : "";
+      const sourceLabel = evidenceRangeLabel(e.turnId,e.endTurnId) + " ["+turnTime(e.turnId,e.endTurnId)+"] "+(e.role === "avatar" ? report.avatarName : participantLabel)+": ";
       const quote = sourceLabel + '"' + e.quote + '"';
       const lines = doc.splitTextToSize(clean(quote), 154) as string[];
       const h = Math.max(13, lines.length * 4.4 + 9);
@@ -217,7 +220,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     doc.text("Opportunity for improvement", left + 2, y);
     y += 5;
     txt(c.result.improvement, 9.2, 167, left + 2);
-    if(isForum){
+    {
       for(const e of c.result.improvementEvidence??[]){
         const label=e.role==="avatar"?"Missed opportunity context ("+report.avatarName+")":"Evidence for improvement ("+participantLabel+")";
         txt(label+" - "+evidenceRangeLabel(e.turnId,e.endTurnId)+" ["+turnTime(e.turnId,e.endTurnId)+']: "'+e.quote+'"',9,166,left+3,MUTED);
@@ -235,6 +238,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     txt(c.result.nextStep, 9.2, 167, left + 2);
     y += 4;
   }
+  if(report.closingPrompts.length){
   head("Scenario reflection questions", 12);
   txt(
     "These are the original scenario-specific prompts for reflection; they are not fabricated answers from the avatar.",
@@ -244,6 +248,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     MUTED,
   );
   for (const c of report.closingPrompts) txt(c.prompt, 9, 168, left + 2);
+  }
   head("Assessment limitations", 12);
   for (const item of report.limitations)
     txt("- " + item, 8.4, 170, left, MUTED);
@@ -258,7 +263,7 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
   );
   for (const t of groupAssessmentTurns(report.transcript)) {
     const endId=t.sourceTurnIds[t.sourceTurnIds.length-1];
-    const label = isForum?(t.role==="user"?participantLabel:report.avatarName):(t.role === "user" ? "EDUCATOR" : "SIMULATED LEARNER");
+    const label = t.role==="user"?participantLabel:report.avatarName;
     const lines = doc.splitTextToSize(clean(t.text), 160) as string[];
     const h = lines.length * 4.3 + 11;
     space(h + 4);
