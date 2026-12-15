@@ -11,6 +11,7 @@ import {
   generateVerifiedAssessment,
   createReviewAttempt,
   type ReviewProgress,
+  type ReplayCheckpoint,
   type VerifiedCategory,
   type VerifiedReport,
 } from "../lib/verifiedAssessment";
@@ -44,11 +45,11 @@ export function TranscriptPanel({
   reviewTrigger?: number;
   onReportReady?: (report: VerifiedReport) => void;
   onSpokenRequested?: () => void;
-  imported?: {transcript:VerifiedReport["transcript"];authorization:string};
+  imported?: {transcript:VerifiedReport["transcript"];authorization:string;checkpoint?:ReplayCheckpoint;saveCheckpoint?:(value:ReplayCheckpoint)=>void};
 }) {
   const spec = getContextAssessment(scenarioId);
-  const [report, setReport] = useState<VerifiedReport | null>(null);
-  const [items, setItems] = useState<Record<string, VerifiedCategory>>({});
+  const [report, setReport] = useState<VerifiedReport | null>(imported?.checkpoint?.report??null);
+  const [items, setItems] = useState<Record<string, VerifiedCategory>>(()=>Object.fromEntries(Object.entries(imported?.checkpoint?.attempt.verified??{}).map(([id,value])=>[id,value.item])));
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<ReviewProgress>({
     phase: "preparing",
@@ -58,8 +59,10 @@ export function TranscriptPanel({
   });
   const [elapsed, setElapsed] = useState(0);
   const [, setErrorVersion] = useState(0);
-  const attempt = useRef({ ...createReviewAttempt(), scenarioId });
-  const [error, setError] = useState("");
+  const attempt = useRef(imported?.checkpoint?.attempt??{ ...createReviewAttempt(), scenarioId });
+  const [error, setError] = useState(imported?.checkpoint?.error??"");
+  const reportRef=useRef<VerifiedReport|null>(report);
+  const errorRef=useRef(error);
   const abort = useRef<AbortController | null>(null);
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -85,8 +88,10 @@ export function TranscriptPanel({
     const controller = new AbortController();
     abort.current = controller;
     setBusy(true);
-    setReport(null);
-    setError("");
+    if(!imported){setReport(null);reportRef.current=null;}
+    setError("");errorRef.current="";
+    const checkpoint=()=>imported?.saveCheckpoint?.({attempt:attempt.current,report:reportRef.current,error:errorRef.current});
+    checkpoint();
     setProgress({
       phase: "preparing",
       categoryId: null,
@@ -100,20 +105,19 @@ export function TranscriptPanel({
         setProgress,
         (item) =>
           setItems((previous) => ({ ...previous, [item.categoryId]: item })),
-        imported?{...imported,categoryIds}:undefined,
+        imported?{...imported,categoryIds,onCheckpoint:checkpoint}:undefined,
       );
       if (result) {
-        setReport(result);
+        setReport(result);reportRef.current=result;
+        checkpoint();
         onReportReady?.(result);
       }
       setErrorVersion((v) => v + 1);
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "The LiveAvatar assessment could not be completed.",
-      );
+      const message=e instanceof Error?e.message:"The LiveAvatar assessment could not be completed.";
+      setError(message);errorRef.current=message;checkpoint();
     } finally {
+      checkpoint();
       setBusy(false);
       abort.current = null;
       setErrorVersion((v) => v + 1);
@@ -124,7 +128,7 @@ export function TranscriptPanel({
   void reviewTrigger;
 
   const downloadDiagnostics=()=>{
-    const data={source:"imported-transcript",scenarioId,generatedAt:new Date().toISOString(),turnCount:messages.length,verifiedCategories:Object.keys(attempt.current.verified),errors:attempt.current.errors,attempts:attempt.current.diagnostics??[],reviewError:error};
+    const data={source:"imported-transcript",scenarioId,generatedAt:new Date().toISOString(),turnCount:messages.length,verifiedCategories:Object.keys(attempt.current.verified),errors:attempt.current.errors,attempts:attempt.current.diagnostics??[],reviewError:error,results:Object.values(attempt.current.verified).map(x=>x.item),report};
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
     const link=document.createElement("a");link.href=url;link.download="ame-assessment-diagnostics.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -152,7 +156,7 @@ export function TranscriptPanel({
           </span>
         </div>
         <p className="text-xs text-ame-muted mt-1">
-          {imported ? "Imported conversation — the same assessment and evidence verification rules apply. Diagnostic results are not added to participant data." : "The transcript and the scenario rubric remain available throughout the practice."}
+          {imported ? "Imported conversation — diagnostic results are not added to participant data. Download diagnostics at any point, including during an assessment." : "The transcript and the scenario rubric remain available throughout the practice."}
         </p>
       </header>
       <section
@@ -211,6 +215,7 @@ export function TranscriptPanel({
             / {spec?.categories.length ?? 0} verified
           </span>
         </div>
+        {imported&&<div className="px-4 py-2 border-b border-ame-line flex flex-wrap items-center gap-2"><Button onClick={downloadDiagnostics} disabled={!attempt.current.diagnostics?.length&&!error} className="text-xs !px-3">Download diagnostics (JSON)</Button><span className="text-xs text-ame-muted">Available during the assessment.</span></div>}
         {busy && (
           <div
             className="px-4 py-3 border-b border-ame-line bg-ame-soft"
@@ -353,7 +358,7 @@ export function TranscriptPanel({
       </section>
       {imported&&!!attempt.current.diagnostics?.length&&(<section className="px-4 py-3 border-t border-ame-line"><h4 className="text-sm font-bold mb-2">Assessment diagnostic history</h4><div className="max-h-72 overflow-y-auto space-y-1 text-xs">{attempt.current.diagnostics.map((d,i)=><div key={i} className={d.outcome==="error"?"text-[#a33a32]":"text-ame-ink"}><p>{spec?.categories.find(c=>c.id===d.categoryId)?.title??d.categoryId} — attempt {d.attempt}, {(d.elapsedMs/1000).toFixed(1)}s: {d.outcome==="verified"?"Verified":d.error}</p>{d.rejectedOutput&&<details className="mt-1 mb-2"><summary className="cursor-pointer underline">View rejected assessor response (private)</summary><pre className="whitespace-pre-wrap break-all bg-ame-soft p-2 text-ame-ink">{d.rejectedOutput}</pre></details>}</div>)}</div></section>)}
       <footer className="px-4 py-3 flex flex-wrap gap-2 border-t border-ame-line bg-ame-soft">
-        {imported&&<Button onClick={downloadDiagnostics} disabled={busy||(!attempt.current.diagnostics?.length&&!error)} className="text-xs !px-3">Download diagnostics (JSON)</Button>} {imported&&<p className="text-xs text-ame-muted w-full">Diagnostics may contain rejected model output and transcript excerpts. Handle as confidential educational data.</p>}
+        {imported&&<Button onClick={downloadDiagnostics} disabled={!attempt.current.diagnostics?.length&&!error} className="text-xs !px-3">Download diagnostics (JSON)</Button>} {imported&&<p className="text-xs text-ame-muted w-full">Diagnostics may contain rejected model output and transcript excerpts. Handle as confidential educational data.</p>}
         {!live &&
           messages.length > 0 &&
           !busy &&

@@ -56,6 +56,7 @@ export type ReviewAttempt = {
   errors: Record<string, string>;
   diagnostics?: {categoryId:string;attempt:number;elapsedMs:number;outcome:"verified"|"error";error?:string;rejectedOutput?:string}[];
 };
+export type ReplayCheckpoint = {attempt:ReviewAttempt;report:VerifiedReport|null;error:string};
 export const createReviewAttempt = (): ReviewAttempt => ({
   categoryIds: [],
   verified: {},
@@ -303,7 +304,7 @@ export async function generateVerifiedAssessment(
   signal: AbortSignal,
   onProgress: (p: ReviewProgress) => void,
   onVerified: (item: VerifiedCategory) => void,
-  imported?: {transcript:VerifiedReport["transcript"];authorization:string;categoryIds?:string[]},
+  imported?: {transcript:VerifiedReport["transcript"];authorization:string;categoryIds?:string[];onCheckpoint?:()=>void},
 ): Promise<VerifiedReport | null> {
   const request:typeof postRequest=(body,signal,timeout)=>postRequest({...body,...(imported?{importedTurns:imported.transcript}:{})},signal,timeout,imported?.authorization);
   let ticket: SessionTicket | undefined;
@@ -351,6 +352,7 @@ export async function generateVerifiedAssessment(
     attempt.assessmentId = ticket.assessmentId;
     attempt.transcript = ticket.transcript;
     attempt.categoryIds = ticket.categoryIds;
+    imported?.onCheckpoint?.();
     progress("preparing");
     const gapInstructions = attempt.scenarioId?.startsWith("faculty-forum-") ? " "+FORUM_IMPROVEMENT_CONTRACT : "";
     const contract=" "+ASSESSMENT_OUTPUT_CONTRACT+gapInstructions;
@@ -417,6 +419,7 @@ export async function generateVerifiedAssessment(
             if(imported)(attempt.diagnostics??=[]).push({categoryId,attempt:pass+1,elapsedMs:Date.now()-startedAt,outcome:"verified"});
             attempt.verified[categoryId] = verified;
             delete attempt.errors[categoryId];
+            imported?.onCheckpoint?.();
             onVerified(verified.item);
             problem = undefined;
             break;
@@ -424,6 +427,7 @@ export async function generateVerifiedAssessment(
             if (signal.aborted) throw e;
             problem = e;
             if(imported)(attempt.diagnostics??=[]).push({categoryId,attempt:pass+1,elapsedMs:Date.now()-startedAt,outcome:"error",error:e instanceof Error?e.message:String(e),...((e as {rejectedOutput?:string})?.rejectedOutput?{rejectedOutput:(e as {rejectedOutput:string}).rejectedOutput}:{})});
+            if(imported){attempt.errors[categoryId]=e instanceof Error?e.message:String(e);imported.onCheckpoint?.();}
             console.warn(
               "AME_ASSESSMENT_CATEGORY_ERROR",
               categoryId,
@@ -439,6 +443,7 @@ export async function generateVerifiedAssessment(
         if (problem)
           attempt.errors[categoryId] =
             problem instanceof Error ? problem.message : String(problem);
+        imported?.onCheckpoint?.();
         progress("analyzing", categoryId);
       }
     }

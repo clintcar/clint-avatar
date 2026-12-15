@@ -348,6 +348,10 @@ export async function POST(req: NextRequest) {
   try {
     sameOrigin(req);
     const body = await req.json();
+    if(body.action==="check-import-admin"){
+      try{requireImportAdmin(req);return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});}
+      catch{return NextResponse.json({error:"Faculty Forum administrator authentication required."},{status:401,headers:{"Cache-Control":"no-store"}});}
+    }
     const isPrepare=body.action==="prepare";
     const prior=isPrepare&&body.previousTicket?await decode(body.previousTicket,req):null;
     const existing=isPrepare?null:await decode(body.ticket,req);
