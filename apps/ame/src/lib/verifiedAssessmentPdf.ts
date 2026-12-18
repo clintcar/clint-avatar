@@ -38,7 +38,7 @@ async function reportPortrait(scenarioId:string) {
     return {jpeg:canvas.toDataURL("image/jpeg",0.88),width:canvas.width,height:canvas.height};
   }catch{return null;}finally{if(url)URL.revokeObjectURL(url);}
 }
-export async function downloadVerifiedReport(report: VerifiedReport) {
+async function buildVerifiedReportPdf(report: VerifiedReport) {
   const { jsPDF } = await import("jspdf");
   const isForum=report.scenarioId.startsWith("faculty-forum-");
   const portrait=isForum?await reportPortrait(report.scenarioId):null;
@@ -290,5 +290,13 @@ export async function downloadVerifiedReport(report: VerifiedReport) {
     doc.text("CU ANSCHUTZ  /  AME FEEDBACK PRACTICE", left, 290);
     doc.text(n + " / " + pages, right, 290, { align: "right" });
   }
-  doc.save("AME-" + report.scenarioId + "-verified-assessment.pdf");
+  return doc;
+}
+
+export async function createVerifiedReportPdf(report: VerifiedReport): Promise<Blob> {
+  return (await buildVerifiedReportPdf(report)).output("blob");
+}
+
+export async function downloadVerifiedReport(report: VerifiedReport) {
+  (await buildVerifiedReportPdf(report)).save("AME-" + report.scenarioId + "-verified-assessment.pdf");
 }

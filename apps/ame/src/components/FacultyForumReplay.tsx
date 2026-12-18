@@ -8,6 +8,7 @@ import {TranscriptPanel} from "./ClinicalDashboard";
 import {MessageSender} from "../liveavatar/types";
 import {parseImportedTranscript,type ImportedTurn} from "../lib/importedTranscript";
 import {Button} from "./ui/Button";
+import {FacultyForumBatchReplay} from "./FacultyForumBatchReplay";
 const STORAGE_KEY="ame-faculty-forum-replay-checkpoint-v1";
 type Draft={version:1;runId:string;scenarioId:string;raw:string;turns:ImportedTurn[];checkpoint?:ReplayCheckpoint;savedAt:string};
 type Loaded=Draft&{authorization:string};
@@ -22,6 +23,7 @@ function readDraft():Draft|null{
   }catch{return null;}
 }
 export function FacultyForumReplay({initialScenario}:{initialScenario:string}){
+  const [batch,setBatch]=useState(false);
   const [scenario,setScenario]=useState(ALL_REPLAY_AVATARS.some(a=>a.id===initialScenario)?initialScenario:"");
   const [password,setPassword]=useState("");
   const [loading,setLoading]=useState(false);
@@ -81,7 +83,8 @@ export function FacultyForumReplay({initialScenario}:{initialScenario:string}){
     <h2 className="text-[29px] font-bold mb-3">Import transcript — assessment testing</h2>
     <p className="mb-3 text-sm">Replay an exported conversation against the original AME Feedback Delivery rubric, for Faculty Forum or original AME scenarios. The existing assessment engine and quote verification are used; no new roleplay or participant record is created. The silent assessor still uses LiveAvatar credits.</p>
     <p className="mb-5 text-sm">Authorized administrator use only. Imported transcripts are sent to the assessment service when you run an assessment. Do not upload confidential patient information. Diagnostic results are not added to Excel or the private session archive.</p>
-    {!loaded?<div className="max-w-3xl border border-ame-line rounded p-5 space-y-4">
+    {batch?<FacultyForumBatchReplay initialScenario={scenario} onBack={()=>setBatch(false)}/>:!loaded?<div className="max-w-3xl border border-ame-line rounded p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ame-line pb-3"><h3 className="font-bold">Single transcript</h3><Button disabled={loading} onClick={()=>{setPassword("");setBatch(true);}}>Batch upload multiple transcripts</Button></div>
       {restored&&<div className="border border-ame-line bg-ame-soft p-3 rounded text-sm"><strong>Previous replay recovered.</strong> Saved {new Date(restored.savedAt).toLocaleString()}. {Object.keys(restored.checkpoint?.attempt.verified??{}).length} categories verified. Enter your password and load the unchanged transcript to resume. <button type="button" className="underline ml-2" onClick={()=>{clearDraft();setRaw("");}}>Discard saved replay</button></div>}
       <label className="block font-bold text-sm">Original scenario and modality
         <select className="block border border-ame-line rounded p-2 w-full mt-1" value={scenario} onChange={e=>setScenario(e.target.value)}>
